@@ -1,0 +1,51 @@
+# Loma La Cruz · Avance de terrazas vs carta Gantt
+
+App web (Streamlit) que muestra el estado de las terrazas de los 48 sitios comparado con la carta Gantt,
+y permite actualizar el estado desde una tabla por sitio. Los datos se guardan en una planilla de Google Sheets.
+
+## Archivos
+- `app.py`: la app.
+- `storage.py`: lectura y guardado (Google Sheets; sin credenciales usa datos de ejemplo).
+- `data/plano.json`: plano aprobado de sitios y terrazas.
+- `data/gantt_plantilla.csv`: plantilla de la carta Gantt (una fila por sitio y terraza) para llenar con las fechas reales.
+- `data/gantt_ejemplo.csv`, `data/estados_ejemplo.csv`: datos inventados para el modo demo.
+
+## Publicarla (una sola vez, ~30 minutos)
+
+### 1. Planilla de Google
+1. Crea una planilla nueva en Google Sheets (ej. "Loma La Cruz - avance").
+2. Crea una hoja llamada **gantt** con las columnas `sitio, terraza, inicio, fin`. Puedes importar `data/gantt_plantilla.csv`
+   (Archivo > Importar) y llenar las fechas en formato AAAA-MM-DD. `terraza` es `acceso`, `living` o `fondo_patio`.
+3. La hoja **estados** la crea la app sola la primera vez que se guarda algo.
+
+### 2. Cuenta de servicio de Google (para que la app pueda escribir en la planilla)
+1. Entra a https://console.cloud.google.com, crea un proyecto.
+2. En "APIs y servicios" habilita **Google Sheets API** y **Google Drive API**.
+3. En "Credenciales" crea una **Cuenta de servicio**; dentro de ella, en "Claves", crea una clave **JSON** y descárgala.
+4. Comparte la planilla (botón Compartir) con el correo de la cuenta de servicio (`...@...iam.gserviceaccount.com`) como **Editor**.
+
+### 3. GitHub
+1. Crea una cuenta en https://github.com si no tienes.
+2. Crea un repositorio nuevo (puede ser privado) y sube todos los archivos de esta carpeta
+   (botón "Add file > Upload files"), incluida la carpeta `data/`. No subas ningún archivo con claves.
+
+### 4. Streamlit Community Cloud (gratis)
+1. Entra a https://share.streamlit.io con tu cuenta de GitHub.
+2. "Create app" > elige el repositorio, rama `main`, archivo `app.py`.
+3. En "Advanced settings > Secrets" pega el contenido de `.streamlit/secrets.toml.example`
+   reemplazando `sheet_url` por el link de tu planilla y los campos de `[gcp_service_account]` por los del JSON descargado.
+   Opcional: `clave_edicion` pide una clave antes de cargar información.
+4. "Deploy". Obtendrás un link tipo `https://loma-la-cruz.streamlit.app` que abre desde cualquier computador o celular.
+   Para que sea público sin iniciar sesión, en Settings > Sharing deja la app como pública.
+
+## Cómo se compara
+- **Según Gantt**: a la fecha elegida, una terraza está *No iniciado* antes del inicio, *En proceso* entre inicio y fin, *Listo* desde el fin.
+- **Real**: último estado cargado con fecha igual o anterior a la elegida (la hoja `estados` guarda el historial completo).
+- **Diferencias**: Coincide, Atrasado (real detrás del plan), Adelantado, No iniciado.
+
+## Probar en tu computador
+```
+pip install -r requirements.txt
+streamlit run app.py
+```
+Sin el archivo `.streamlit/secrets.toml` corre en modo demo con datos de ejemplo.
