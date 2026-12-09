@@ -48,14 +48,38 @@ def _hoja(nombre: str, columnas: list[str]):
     import gspread
 
     libro = _libro()
-    try:
-        ws = libro.worksheet(nombre)
-    except gspread.WorksheetNotFound:
-        ws = libro.add_worksheet(title=nombre, rows=1000, cols=len(columnas))
-        ws.append_row(columnas)
+    # busca la hoja sin importar mayúsculas ni espacios ("Gantt", "gantt ", etc.)
+    ws = next((w for w in libro.worksheets() if w.title.strip().lower() == nombre), None)
+    if ws is None:
+        try:
+            ws = libro.add_worksheet(title=nombre, rows=1000, cols=len(columnas))
+        except gspread.exceptions.APIError:
+            ws = libro.worksheet(nombre)
     if not ws.row_values(1):
         ws.append_row(columnas)
     return ws
+
+
+def _registros(ws) -> pd.DataFrame:
+    filas = ws.get_all_values()
+    if len(filas) < 2:
+        return pd.DataFrame()
+    cab = [str(c).strip().lower() for c in filas[0]]
+    return pd.DataFrame([f + [""] * (len(cab) - len(f)) for f in filas[1:]], columns=cab)
+
+
+def _fecha(v):
+    """Acepta AAAA-MM-DD, DD-MM-AAAA o DD/MM/AAAA (formato chileno)."""
+    if v is None or (isinstance(v, float) and pd.isna(v)) or str(v).strip() == "":
+        return None
+    t = str(v).strip()[:10]
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%Y/%m/%d", "%d-%m-%y", "%d/%m/%y"):
+        try:
+            return datetime.strptime(t, fmt).date()
+        except ValueError:
+            pass
+    d = pd.to_datetime(v, errors="coerce", dayfirst=True)
+    return None if pd.isna(d) else d.date()
 
 
 def _limpiar(df: pd.DataFrame, columnas: list[str]) -> pd.DataFrame:
@@ -69,7 +93,7 @@ def _limpiar(df: pd.DataFrame, columnas: list[str]) -> pd.DataFrame:
     df["terraza"] = df["terraza"].astype(str).str.strip().str.lower().str.replace(" ", "_")
     for c in ("inicio", "fin", "fecha"):
         if c in df.columns:
-            df[c] = pd.to_datetime(df[c], errors="coerce", dayfirst=False).dt.date
+            df[c] = df[c].map(_fecha)
     return df
 
 
@@ -77,16 +101,18 @@ def _limpiar(df: pd.DataFrame, columnas: list[str]) -> pd.DataFrame:
 def leer_gantt() -> pd.DataFrame:
     df = pd.DataFrame()
     if modo_sheets():
-        df = pd.DataFrame(_hoja("gantt", GANTT_COLS).get_all_records())
-    if df.empty:  # sin hoja "gantt" con datos: usa la carta Gantt incluida en la app
-        df = pd.read_csv(DATA / "gantt.csv")
-    return _limpiar(df, GANTT_COLS)
+        df = _registros(_hoja("gantt", GANTT_COLS))
+        if not df.empty:
+            df = _limpiar(df, GANTT_COLS).dropna(subset=["inicio", "fin"])
+    if df.empty:  # hoja "gantt" vacía o sin las columnas sitio/terraza/inicio/fin: usa la Gantt incluida en la app
+        df = _limpiar(pd.read_csv(DATA / "gantt.csv"), GANTT_COLS)
+    return df
 
 
 @st.cache_data(ttl=60, show_spinner="Cargando datos…")
 def leer_estados() -> pd.DataFrame:
     if modo_sheets():
-        df = pd.DataFrame(_hoja("estados", ESTADO_COLS).get_all_records())
+        df = _registros(_hoja("estados", ESTADO_COLS))
     else:
         local = DATA / "estados_local.csv"
         df = pd.read_csv(local) if local.exists() else pd.DataFrame(columns=ESTADO_COLS)
