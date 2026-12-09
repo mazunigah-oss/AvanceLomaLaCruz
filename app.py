@@ -244,9 +244,8 @@ if vista == "Real vs Gantt":
         st.write("")
         simbologia(["Listo", "En proceso", "No iniciado"])
     _, mid, _ = st.columns([2, 1, 2])
-    if mid.button("Comparar", type="primary", width="stretch"):
-        ss.vista = "Diferencias"
-        st.rerun()
+    mid.button("Comparar", type="primary", width="stretch",
+               on_click=lambda: ss.update(vista="Diferencias"))
 
 elif vista == "Diferencias":
     a, c = st.columns([8, 2])
