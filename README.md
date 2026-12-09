@@ -7,7 +7,7 @@ y permite actualizar el estado desde una tabla por sitio. Los datos se guardan e
 - `app.py`: la app.
 - `storage.py`: lectura y guardado (Google Sheets; sin credenciales, modo prueba).
 - `data/plano.json`: plano aprobado de sitios y terrazas.
-- `data/gantt.csv`: carta Gantt de terrazas (de GANTT.xlsx: inicio = semana de "Entrega de plataformas por urbanizadora", fin = semana de "Visita mecánico de suelos para recepción plataformas"). Acceso y living de cada sitio comparten fechas; fondo de patio aún sin fechas.
+- `data/gantt.csv`: carta Gantt de terrazas (de GANTT.xlsx: inicio = semana de "Entrega de plataformas por urbanizadora", fin = semana de "Relleno compactado" (fila 23)). Acceso y living de cada sitio comparten fechas; fondo de patio aún sin fechas.
 - `data/gantt_plantilla.csv`: plantilla vacía de la Gantt (una fila por sitio y terraza).
 
 ## Publicarla (una sola vez, ~30 minutos)
