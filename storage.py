@@ -24,7 +24,7 @@ TZ = ZoneInfo("America/Santiago")
 
 def modo_sheets() -> bool:
     try:
-        return "gcp_service_account" in st.secrets and "sheet_url" in st.secrets
+        return ("gcp_service_account" in st.secrets or "gcp_json" in st.secrets) and "sheet_url" in st.secrets
     except Exception:  # sin archivo secrets.toml
         return False
 
@@ -33,7 +33,12 @@ def modo_sheets() -> bool:
 def _libro():
     import gspread
 
-    info = {k: v for k, v in st.secrets["gcp_service_account"].items()}
+    import json
+
+    if "gcp_json" in st.secrets:  # el archivo JSON pegado completo entre comillas triples simples
+        info = json.loads(st.secrets["gcp_json"])
+    else:
+        info = {k: v for k, v in st.secrets["gcp_service_account"].items()}
     info["private_key"] = info.get("private_key", "").replace("\\n", "\n")
     gc = gspread.service_account_from_dict(info)
     return gc.open_by_url(st.secrets["sheet_url"])
