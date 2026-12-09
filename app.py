@@ -169,20 +169,29 @@ except Exception as e:  # problema de conexión con Google Sheets
 corte = st.date_input("Estado Terrazas a fecha", value=HOY, format="DD/MM/YYYY")
 df = estado_a_fecha(gantt, estados, corte)
 
-listo_real = int((df["real"] == "Listo").sum())
-listo_plan = int((df["plan"] == "Listo").sum())
+con_gantt = df[df["plan"] != "Sin Gantt"]
+n_gantt = len(con_gantt)
+listo_real = int((con_gantt["real"] == "Listo").sum())
+listo_plan = int((con_gantt["plan"] == "Listo").sum())
 cnt = df["comparacion"].value_counts().to_dict()
-sin_gantt = int((df["plan"] == "Sin Gantt").sum())
+sin_gantt = df[df["plan"] == "Sin Gantt"]
 
 if not storage.modo_sheets():
     st.warning("**Modo prueba.** La planilla de Google aún no está conectada: lo que cargues se borra cuando "
                "la app se reinicia.", icon="⚠️")
-if sin_gantt:
-    st.info(f"{sin_gantt // 3} sitio(s) sin fechas en la carta Gantt: {', '.join(str(x) for x in sorted(df.loc[df['plan'] == 'Sin Gantt', 'sitio'].unique()))}.")
+if len(sin_gantt):
+    partes = []
+    for t in TERRAZAS:
+        sitios = sorted(sin_gantt.loc[sin_gantt["terraza"] == t, "sitio"].unique())
+        if len(sitios) == 48:
+            partes.append(f"{NOMBRE[t]} (todos los sitios)")
+        elif sitios:
+            partes.append(f"{NOMBRE[t]}: sitios {', '.join(map(str, sitios))}")
+    st.info("Sin fechas en la carta Gantt (se muestran en blanco y no cuentan en la comparación): " + "; ".join(partes) + ".")
 
 c1, c2, c3, c4 = st.columns(4)
-c1.metric("Terrazas listas (real)", f"{listo_real} / 144")
-c2.metric("Listas según Gantt", f"{listo_plan} / 144", delta=listo_real - listo_plan, delta_color="normal",
+c1.metric("Terrazas listas (real)", f"{listo_real} / {n_gantt}", help="Solo terrazas que tienen fechas en la carta Gantt.")
+c2.metric("Listas según Gantt", f"{listo_plan} / {n_gantt}", delta=listo_real - listo_plan, delta_color="normal",
           help="El número de abajo es la diferencia real menos Gantt.")
 c3.metric("Atrasadas", cnt.get("Atrasado", 0))
 c4.metric("Adelantadas", cnt.get("Adelantado", 0))
