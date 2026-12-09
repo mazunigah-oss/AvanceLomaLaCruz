@@ -115,12 +115,13 @@ def mapa(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
     fig.update_xaxes(visible=False, scaleanchor="y", scaleratio=1)
     fig.update_yaxes(visible=False)
     fig.update_layout(height=alto, margin=dict(l=0, r=0, t=0, b=0), plot_bgcolor="rgba(0,0,0,0)",
-                      paper_bgcolor="rgba(0,0,0,0)", hoverlabel=dict(bgcolor="white"), dragmode="pan")
+                      paper_bgcolor="rgba(0,0,0,0)", hoverlabel=dict(bgcolor="white", font_color="#1F2328"),
+                      dragmode="pan", template="plotly_white")
     return fig
 
 
 def simbologia(items: list[str], conteo: dict | None = None):
-    html = "<div style='padding:12px 14px;border-radius:10px;background:#F2F3F5'><b style='font-size:1.1rem'>Simbología</b>"
+    html = "<div style='padding:12px 14px;border-radius:10px;background:#F2F3F5;color:#1F2328'><b style='font-size:1.1rem'>Simbología</b>"
     for e in items:
         n = f" <span style='color:#666'>({conteo.get(e, 0)})</span>" if conteo is not None else ""
         html += (f"<div style='margin-top:10px'><span style='display:inline-block;width:18px;height:18px;"
