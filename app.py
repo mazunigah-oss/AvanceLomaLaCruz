@@ -154,8 +154,17 @@ with st.sidebar:
 # ---------- encabezado ----------
 st.markdown("<h1 style='margin-bottom:0'>Loma La Cruz</h1>", unsafe_allow_html=True)
 
-gantt = storage.leer_gantt()
-estados = storage.leer_estados()
+try:
+    gantt = storage.leer_gantt()
+    estados = storage.leer_estados()
+except Exception as e:  # problema de conexión con Google Sheets
+    msg = f"{type(e).__name__}: {e}"
+    st.error("No se pudo leer la planilla de Google.\n\n"
+             "Revisa que: (1) la planilla esté compartida como Editor con el correo de la cuenta de servicio, "
+             "(2) en Google Cloud estén habilitadas Google Sheets API y Google Drive API, y "
+             "(3) los Secrets tengan bien el sheet_url y el private_key.\n\n"
+             f"Detalle técnico: `{msg[:500]}`")
+    st.stop()
 
 corte = st.date_input("Estado Terrazas a fecha", value=HOY, format="DD/MM/YYYY")
 df = estado_a_fecha(gantt, estados, corte)

@@ -33,7 +33,9 @@ def modo_sheets() -> bool:
 def _libro():
     import gspread
 
-    gc = gspread.service_account_from_dict(dict(st.secrets["gcp_service_account"]))
+    info = {k: v for k, v in st.secrets["gcp_service_account"].items()}
+    info["private_key"] = info.get("private_key", "").replace("\\n", "\n")
+    gc = gspread.service_account_from_dict(info)
     return gc.open_by_url(st.secrets["sheet_url"])
 
 
