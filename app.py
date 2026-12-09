@@ -149,7 +149,7 @@ with st.sidebar:
     if storage.modo_sheets():
         st.caption("Datos guardados en Google Sheets.")
     else:
-        st.caption("⚠️ Modo demo: datos de ejemplo y guardado solo en este computador.")
+        st.caption("⚠️ Modo prueba: los estados cargados no se guardan de forma permanente.")
 
 # ---------- encabezado ----------
 st.markdown("<h1 style='margin-bottom:0'>Loma La Cruz</h1>", unsafe_allow_html=True)
@@ -166,9 +166,10 @@ cnt = df["comparacion"].value_counts().to_dict()
 sin_gantt = int((df["plan"] == "Sin Gantt").sum())
 
 if not storage.modo_sheets():
-    st.warning("**Datos de ejemplo.** La carta Gantt y los estados son inventados para probar la app.", icon="⚠️")
+    st.warning("**Modo prueba.** La planilla de Google aún no está conectada: lo que cargues se borra cuando "
+               "la app se reinicia.", icon="⚠️")
 if sin_gantt:
-    st.info(f"{sin_gantt} de 144 terrazas no tienen fechas en la carta Gantt (hoja “gantt”).")
+    st.info(f"{sin_gantt // 3} sitio(s) sin fechas en la carta Gantt: {', '.join(str(x) for x in sorted(df.loc[df['plan'] == 'Sin Gantt', 'sitio'].unique()))}.")
 
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Terrazas listas (real)", f"{listo_real} / 144")

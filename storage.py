@@ -3,8 +3,9 @@
 Con credenciales de Google en st.secrets usa una planilla de Google Sheets con dos hojas:
   - gantt:   sitio, terraza, inicio, fin          (fechas AAAA-MM-DD)
   - estados: sitio, terraza, estado, fecha, registrado, usuario
-Sin credenciales funciona en "modo demo" con los CSV de ejemplo de la carpeta data/
-(los cambios se guardan en data/estados_local.csv, solo en ese computador).
+La carta Gantt sale de la hoja "gantt" si tiene datos; si no, de data/gantt.csv.
+Sin credenciales funciona en "modo prueba": los cambios se guardan en data/estados_local.csv,
+que en Streamlit Cloud se borra cuando la app se reinicia.
 """
 from __future__ import annotations
 
@@ -67,10 +68,11 @@ def _limpiar(df: pd.DataFrame, columnas: list[str]) -> pd.DataFrame:
 
 @st.cache_data(ttl=60, show_spinner="Cargando datos…")
 def leer_gantt() -> pd.DataFrame:
+    df = pd.DataFrame()
     if modo_sheets():
         df = pd.DataFrame(_hoja("gantt", GANTT_COLS).get_all_records())
-    else:
-        df = pd.read_csv(DATA / "gantt_ejemplo.csv")
+    if df.empty:  # sin hoja "gantt" con datos: usa la carta Gantt incluida en la app
+        df = pd.read_csv(DATA / "gantt.csv")
     return _limpiar(df, GANTT_COLS)
 
 
@@ -79,10 +81,8 @@ def leer_estados() -> pd.DataFrame:
     if modo_sheets():
         df = pd.DataFrame(_hoja("estados", ESTADO_COLS).get_all_records())
     else:
-        df = pd.read_csv(DATA / "estados_ejemplo.csv")
         local = DATA / "estados_local.csv"
-        if local.exists():
-            df = pd.concat([df, pd.read_csv(local)], ignore_index=True)
+        df = pd.read_csv(local) if local.exists() else pd.DataFrame(columns=ESTADO_COLS)
     if df.empty:
         return pd.DataFrame(columns=ESTADO_COLS)
     return _limpiar(df, ESTADO_COLS)

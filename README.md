@@ -5,17 +5,17 @@ y permite actualizar el estado desde una tabla por sitio. Los datos se guardan e
 
 ## Archivos
 - `app.py`: la app.
-- `storage.py`: lectura y guardado (Google Sheets; sin credenciales usa datos de ejemplo).
+- `storage.py`: lectura y guardado (Google Sheets; sin credenciales, modo prueba).
 - `data/plano.json`: plano aprobado de sitios y terrazas.
-- `data/gantt_plantilla.csv`: plantilla de la carta Gantt (una fila por sitio y terraza) para llenar con las fechas reales.
-- `data/gantt_ejemplo.csv`, `data/estados_ejemplo.csv`: datos inventados para el modo demo.
+- `data/gantt.csv`: carta Gantt de terrazas (de GANTT.xlsx: inicio = semana de "Entrega de plataformas por urbanizadora", fin = semana de "Visita mecánico de suelos para recepción plataformas"). Las 3 terrazas de cada sitio comparten fechas.
+- `data/gantt_plantilla.csv`: plantilla vacía de la Gantt (una fila por sitio y terraza).
 
 ## Publicarla (una sola vez, ~30 minutos)
 
 ### 1. Planilla de Google
 1. Crea una planilla nueva en Google Sheets (ej. "Loma La Cruz - avance").
-2. Crea una hoja llamada **gantt** con las columnas `sitio, terraza, inicio, fin`. Puedes importar `data/gantt_plantilla.csv`
-   (Archivo > Importar) y llenar las fechas en formato AAAA-MM-DD. `terraza` es `acceso`, `living` o `fondo_patio`.
+2. La carta Gantt ya viene en la app (`data/gantt.csv`). Si quieres cambiarla desde la planilla, crea una hoja **gantt**
+   con las columnas `sitio, terraza, inicio, fin` (fechas AAAA-MM-DD); si esa hoja tiene datos, la app la usa en vez del archivo.
 3. La hoja **estados** la crea la app sola la primera vez que se guarda algo.
 
 ### 2. Cuenta de servicio de Google (para que la app pueda escribir en la planilla)
@@ -48,4 +48,4 @@ y permite actualizar el estado desde una tabla por sitio. Los datos se guardan e
 pip install -r requirements.txt
 streamlit run app.py
 ```
-Sin el archivo `.streamlit/secrets.toml` corre en modo demo con datos de ejemplo.
+Sin el archivo `.streamlit/secrets.toml` corre en modo prueba (guarda en `data/estados_local.csv`).
