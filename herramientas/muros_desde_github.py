@@ -36,6 +36,11 @@ for e in m:
     elif L == 'BASE_DESLINDES': base['deslindes'].append(rd(P))
     elif L == 'BASE_LIMITE': base['limite'].append(rd(P))
     elif L == 'BASE_EDIFICIOS': base['edificios'].append(rd(P))
+# Trozos que el DXF dejó en el muro vecino (remates en la punta del muro, junto a la calle).
+# (tramo, índice del trozo en el DXF) -> tramo correcto
+CORRECCIONES = {("32-33/C", 4): "31-32/C", ("03-04/C", 2): "04-05/C"}
+for (k, i), dest in sorted(CORRECCIONES.items(), key=lambda x: -x[0][1]):
+    tramos[dest]['partes'].append(tramos[k]['partes'].pop(i))
 # número de sitio: centro entre "SITIO n" y el tipo de casa
 for i, (t, x, y) in enumerate(textos):
     mm = re.match(r'SITIO (\d+)', t)
