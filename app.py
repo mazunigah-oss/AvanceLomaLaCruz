@@ -26,9 +26,27 @@ HOY = datetime.now(ZoneInfo("America/Santiago")).date()
 
 
 # ---------- datos ----------
+DATA_DIR = Path(__file__).parent / "data"
+
+
+# Los archivos de data/ se leen una vez y quedan en caché. La caché lleva la fecha de modificación del
+# archivo, así cuando un commit cambia el archivo la app lo vuelve a leer sin tener que reiniciarla.
 @st.cache_data
+def _leer_json(nombre: str, version: float) -> dict:
+    return json.loads((DATA_DIR / nombre).read_text(encoding="utf-8"))
+
+
+def _json(nombre: str) -> dict:
+    return _leer_json(nombre, (DATA_DIR / nombre).stat().st_mtime)
+
+
 def leer_plano():
-    feats = json.loads((Path(__file__).parent / "data" / "plano.json").read_text(encoding="utf-8"))["features"]
+    return _plano((DATA_DIR / "plano.json").stat().st_mtime)
+
+
+@st.cache_data
+def _plano(version: float):
+    feats = _json("plano.json")["features"]
     out = []
     for f in feats:
         ring = f["geometry"]["coordinates"][0]
@@ -49,16 +67,14 @@ def leer_plano():
     return out
 
 
-@st.cache_data
 def leer_muros() -> list[dict]:
     """Tramos de muro (divisiones de cada muro), tal como vienen en el DXF de DashboardMuros."""
-    return json.loads((Path(__file__).parent / "data" / "muros.json").read_text(encoding="utf-8"))["tramos"]
+    return _json("muros.json")["tramos"]
 
 
-@st.cache_data
 def leer_casas() -> list[dict]:
     """Planta de cada casa (del plano LLC_Plano_dashboard_simple), en el mismo sistema que plano.json."""
-    return json.loads((Path(__file__).parent / "data" / "casas.json").read_text(encoding="utf-8"))["casas"]
+    return _json("casas.json")["casas"]
 
 
 def base_fundaciones() -> pd.DataFrame:
@@ -155,9 +171,8 @@ def _formato(fig: go.Figure, alto: int) -> go.Figure:
     return fig
 
 
-@st.cache_data
 def leer_base_muros() -> dict:
-    return json.loads((Path(__file__).parent / "data" / "muros.json").read_text(encoding="utf-8"))["base"]
+    return _json("muros.json")["base"]
 
 
 def _lineas(lista):
