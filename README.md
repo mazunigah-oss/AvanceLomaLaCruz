@@ -54,3 +54,8 @@ Sin el archivo `.streamlit/secrets.toml` corre en modo prueba (guarda en `data/e
 - Plano: `data/muros.json` = el plano de muros de DashboardMuros (deslindes, límite y los tramos de cada muro, zona casa y fondo de patio) tal cual, solo girado y escalado para quedar orientado como el plano de terrazas. Se genera con `python herramientas/muros_desde_github.py <dxf> herramientas/transformacion_muros.npy data/muros.json` (necesita ezdxf).
 - Gantt: `data/gantt_muros.csv` (filas 26 Excavación a 41 Relleno de la carta Gantt, solo zona casa). Si la planilla tiene una hoja `gantt_muros` (tramo, sitio, inicio, fin), se usa esa.
 - Estados: hoja `estados_muros` (tramo, estado, fecha, registrado, usuario), la crea la app sola al primer uso.
+
+## Fundaciones de casas
+- Plano: `data/casas.json` = planta de cada casa (capas CASA_01…CASA_48 de LLC_Plano_dashboard_simple.dxf), dibujada sobre el plano de terrazas.
+- Gantt: `data/gantt_fundaciones.csv` (fila 52 Excavación fundaciones con miniexcavadora a fila 62 Hormigón de fundaciones). Se regenera con `python herramientas/fundaciones_desde_dxf.py <plano.dxf> <GANTT.xlsx> [fila_inicio] [fila_fin]`. Si la planilla tiene una hoja `gantt_fundaciones` (sitio, inicio, fin), se usa esa.
+- Estados: hoja `estados_fundaciones` (sitio, estado, fecha, registrado, usuario), la crea la app sola al primer uso.

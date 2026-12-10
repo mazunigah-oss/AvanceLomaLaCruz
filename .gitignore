@@ -2,3 +2,4 @@
 data/estados_local.csv
 data/estados_muros_local.csv
 __pycache__/
+data/estados_fundaciones_local.csv

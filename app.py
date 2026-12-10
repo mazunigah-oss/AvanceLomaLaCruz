@@ -55,6 +55,17 @@ def leer_muros() -> list[dict]:
     return json.loads((Path(__file__).parent / "data" / "muros.json").read_text(encoding="utf-8"))["tramos"]
 
 
+@st.cache_data
+def leer_casas() -> list[dict]:
+    """Planta de cada casa (del plano LLC_Plano_dashboard_simple), en el mismo sistema que plano.json."""
+    return json.loads((Path(__file__).parent / "data" / "casas.json").read_text(encoding="utf-8"))["casas"]
+
+
+def base_fundaciones() -> pd.DataFrame:
+    tipos = {f["sitio"]: f["tipo"] for f in leer_plano() if f["elemento"] == "sitio"}
+    return pd.DataFrame([{"sitio": c["sitio"], "tipo": tipos.get(c["sitio"], "")} for c in leer_casas()])
+
+
 def base_terrazas() -> pd.DataFrame:
     return pd.DataFrame([{"sitio": s, "terraza": t} for s in range(1, 49) for t in TERRAZAS])
 
@@ -194,6 +205,39 @@ def mapa_muros(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
     return _formato(fig, alto)
 
 
+def mapa_fundaciones(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
+    """Plano de terrazas en gris claro de fondo y la planta de cada casa pintada según su estado."""
+    by = {r.sitio: r for r in df.itertuples()}
+    fig = go.Figure()
+    for f in leer_plano():
+        if f["elemento"] != "sitio":
+            fig.add_trace(go.Scatter(x=f["x"], y=f["y"], fill="toself", mode="lines", fillcolor="#F6F7F8",
+                                     line=dict(color="#E3E5E8", width=0.6), hoverinfo="skip", showlegend=False))
+    for f in leer_plano():
+        if f["elemento"] == "sitio":
+            fig.add_trace(go.Scatter(x=f["x"], y=f["y"], mode="lines", line=dict(color="#7A8088", width=0.8),
+                                     hoverinfo="skip", showlegend=False))
+    for c in leer_casas():
+        r = by[c["sitio"]]
+        valor = getattr(r, columna)
+        hover = (f"<b>Sitio {c['sitio']} · Casa {r.tipo}</b>"
+                 + (f"<br>Gantt: {fecha_txt(r.inicio)} → {fecha_txt(r.fin)}" if r.plan != "Sin Gantt" else "<br>Sin fechas en la Gantt")
+                 + f"<br>Según Gantt: {r.plan}<br>Real: {r.real}"
+                 + (f" (desde {fecha_txt(r.desde)})" if not pd.isna(r.desde) else "")
+                 + (f"<br><b>{r.comparacion}</b>" if columna == "comparacion" else ""))
+        fig.add_trace(go.Scatter(
+            x=[p[0] for p in c["puntos"]], y=[p[1] for p in c["puntos"]], fill="toself", mode="lines",
+            fillcolor=COLOR.get(valor, "#EEEEEE"), line=dict(color="#5A5F66", width=0.8),
+            hoveron="fills", hoverinfo="text", text=hover, showlegend=False,
+        ))
+    sitios = [f for f in leer_plano() if f["elemento"] == "sitio"]
+    fig.add_trace(go.Scatter(
+        x=[f["centro"][0] for f in sitios], y=[f["centro"][1] for f in sitios], mode="text",
+        text=[str(f["sitio"]) for f in sitios], textfont=dict(size=11, color="#111"), hoverinfo="skip", showlegend=False,
+    ))
+    return _formato(fig, alto)
+
+
 def simbologia(items: list[str], conteo: dict | None = None):
     html = "<div style='padding:12px 14px;border-radius:10px;background:#F2F3F5;color:#1F2328'><b style='font-size:1.1rem'>Simbología</b>"
     for e in items:
@@ -224,7 +268,8 @@ with st.sidebar:
               on_click=ir_a, args=("terrazas",))
     st.button("Estado Muros", type="primary" if ss.frente == "muros" else "secondary", width="stretch",
               on_click=ir_a, args=("muros",))
-    st.button("Estado Fundaciones (próximamente)", disabled=True, width="stretch")
+    st.button("Estado Fundaciones", type="primary" if ss.frente == "fundaciones" else "secondary", width="stretch",
+              on_click=ir_a, args=("fundaciones",))
     st.write("")
     if st.button("✏️ Actualizar estado", width="stretch"):
         ss.editando = True
@@ -237,7 +282,8 @@ with st.sidebar:
         st.caption("⚠️ Modo prueba: los estados cargados no se guardan de forma permanente.")
 
 MUROS = ss.frente == "muros"
-TITULO = "Muros" if MUROS else "Terrazas"
+FUND = ss.frente == "fundaciones"
+TITULO = "Muros" if MUROS else "Fundaciones" if FUND else "Terrazas"
 
 # ---------- encabezado ----------
 st.markdown("<h1 style='margin-bottom:0'>Loma La Cruz</h1>", unsafe_allow_html=True)
@@ -246,6 +292,9 @@ try:
     if MUROS:
         gantt = storage.leer_gantt_muros()
         estados = storage.leer_estados_muros()
+    elif FUND:
+        gantt = storage.leer_gantt_fundaciones()
+        estados = storage.leer_estados_fundaciones()
     else:
         gantt = storage.leer_gantt()
         estados = storage.leer_estados()
@@ -262,6 +311,9 @@ corte = st.date_input(f"Estado {TITULO} a fecha", value=HOY, format="DD/MM/YYYY"
 if MUROS:
     df = estado_a_fecha(base_muros(), gantt, estados, corte, ["tramo"])
     mapa = mapa_muros
+elif FUND:
+    df = estado_a_fecha(base_fundaciones(), gantt, estados, corte, ["sitio"])
+    mapa = mapa_fundaciones
 else:
     df = estado_a_fecha(base_terrazas(), gantt, estados, corte, ["sitio", "terraza"])
     mapa = mapa_terrazas
@@ -290,6 +342,10 @@ if MUROS:
         avisos.append("no se pudieron ubicar en el plano actual: " + ", ".join(nd) + " (sí aparecen en la tabla)")
     if avisos:
         st.info("Muros: " + "; ".join(avisos) + ".")
+elif FUND:
+    if len(sin_gantt):
+        st.info("Sin fechas en la carta Gantt (no cuentan en la comparación): sitio "
+                + ", ".join(map(str, sorted(sin_gantt["sitio"]))) + ".")
 elif len(sin_gantt):
     partes = []
     for t in TERRAZAS:
@@ -301,7 +357,7 @@ elif len(sin_gantt):
     st.info("Sin fechas en la carta Gantt (se muestran en blanco y no cuentan en la comparación): " + "; ".join(partes) + ".")
 
 c1, c2, c3, c4 = st.columns(4)
-elem = "Tramos de muro listos" if MUROS else "Terrazas listas"
+elem = "Tramos de muro listos" if MUROS else "Fundaciones listas" if FUND else "Terrazas listas"
 c1.metric(f"{elem} (real)", f"{listo_real} / {n_gantt}", help="Solo los que tienen fechas en la carta Gantt.")
 c2.metric("Listos según Gantt" if MUROS else "Listas según Gantt", f"{listo_plan} / {n_gantt}",
           delta=listo_real - listo_plan, delta_color="normal", help="El número de abajo es la diferencia real menos Gantt.")
@@ -339,6 +395,18 @@ if ss.editando:
         for (_, a), (_, e) in zip(actual.iterrows(), editado.iterrows()):
             if a["Estado"] != e["Estado"]:
                 cambios.append({"tramo": a["Tramo"], "estado": e["Estado"], "fecha": fecha_cambio})
+    elif FUND:
+        actual = df.sort_values("sitio")[["sitio", "tipo", "real"]].reset_index(drop=True)
+        actual.columns = ["Sitio", "Casa", "Estado"]
+        editado = st.data_editor(
+            actual, hide_index=True, width="stretch", height=min(38 * 49 + 3, 900), key="editor",
+            disabled=["Sitio", "Casa"],
+            column_config={"Sitio": st.column_config.NumberColumn("Sitio", width="small"),
+                           "Casa": st.column_config.TextColumn("Casa", width="small"), "Estado": col_estado("Estado")},
+        )
+        for (_, a), (_, e) in zip(actual.iterrows(), editado.iterrows()):
+            if a["Estado"] != e["Estado"]:
+                cambios.append({"sitio": int(a["Sitio"]), "estado": e["Estado"], "fecha": fecha_cambio})
     else:
         actual = df.pivot(index="sitio", columns="terraza", values="real")[TERRAZAS].reset_index()
         actual.columns = ["Sitio", "Acceso", "Living", "Fondo de patio"]
@@ -355,7 +423,8 @@ if ss.editando:
                     cambios.append({"sitio": int(a["Sitio"]), "terraza": t, "estado": e[col], "fecha": fecha_cambio})
     st.caption(f"**{len(cambios)}** cambios sin guardar.")
     if st.button("Cargar información", type="primary", disabled=not cambios):
-        (storage.guardar_estados_muros if MUROS else storage.guardar_estados)(cambios)
+        (storage.guardar_estados_muros if MUROS else storage.guardar_estados_fundaciones if FUND
+         else storage.guardar_estados)(cambios)
         ss.pop("editor", None)
         ss.guardado = len(cambios)
         st.rerun()
@@ -395,6 +464,20 @@ elif vista == "Diferencias":
         if MUROS:
             st.caption("El fondo de patio aún no tiene fechas en la Gantt, por eso sale gris en el plano según Gantt.")
 
+elif FUND:
+    st.markdown(f"#### Estado Fundaciones por sitio · {fecha_txt(corte)}")
+    t = df.sort_values("sitio")
+    tabla = pd.DataFrame({
+        "Sitio": t["sitio"], "Casa": t["tipo"], "Real": t["real"], "Según Gantt": t["plan"],
+        "Gantt": [f"{fecha_txt(i)} → {fecha_txt(f)}" if not pd.isna(i) else "—" for i, f in zip(t["inicio"], t["fin"])],
+        "Comparación": t["comparacion"],
+    }).reset_index(drop=True)
+    estilo = tabla.style.map(
+        lambda v: f"background-color:{COLOR[v]};color:white" if v in ("Atrasado", "Adelantado") else "",
+        subset=["Comparación"])
+    st.dataframe(estilo, width="stretch", hide_index=True, height=38 * 49 + 3)
+    st.caption("Fondo rojo: atrasado; azul: adelantado respecto de la Gantt.")
+
 elif MUROS:
     st.markdown(f"#### Estado Muros por sitio · {fecha_txt(corte)}")
     t = df.sort_values(["sitio", "tramo"]).copy()
@@ -426,7 +509,7 @@ else:
     st.caption("✔ Listo · ◐ En proceso · vacío: no iniciado. Fondo rojo: atrasado; azul: adelantado respecto de la Gantt.")
 
 with st.expander("Cómo se compara con la carta Gantt"):
-    el = "un tramo de muro" if MUROS else "una terraza"
+    el = "un tramo de muro" if MUROS else "la fundación de una casa" if FUND else "una terraza"
     st.markdown(
         f"- **Según Gantt**: a la fecha elegida, {el} está *No iniciado* antes de su fecha de inicio, "
         "*En proceso* entre inicio y fin, y *Listo* desde su fecha de fin.\n"
@@ -434,5 +517,7 @@ with st.expander("Cómo se compara con la carta Gantt"):
         "- **Diferencias**: *Coincide* si ambos son iguales; *Atrasado* si el real va detrás del plan; "
         "*Adelantado* si va delante; *No iniciado* si ninguno ha empezado."
         + ("\n- **Muros**: la Gantt de muros va de *Excavación* (inicio) a *Relleno* (fin) y solo tiene fechas para "
-           "los muros de zona casa." if MUROS else "")
+           "los muros de zona casa." if MUROS else
+           "\n- **Fundaciones**: la Gantt va de *Excavación fundaciones con miniexcavadora* (inicio) a "
+           "*Hormigón de fundaciones* (fin)." if FUND else "")
     )

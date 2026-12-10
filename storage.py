@@ -190,3 +190,61 @@ def guardar_estados_muros(cambios: list[dict], usuario: str = "") -> None:
         nuevo = pd.DataFrame(filas, columns=ESTADO_MUROS_COLS)
         nuevo.to_csv(local, mode="a", header=not local.exists(), index=False)
     leer_estados_muros.clear()
+
+
+# ---------- fundaciones de casas ----------
+# Hojas: gantt_fundaciones (sitio, inicio, fin) opcional; estados_fundaciones (sitio, estado, fecha, registrado, usuario)
+GANTT_FUND_COLS = ["sitio", "inicio", "fin"]
+ESTADO_FUND_COLS = ["sitio", "estado", "fecha", "registrado", "usuario"]
+
+
+def _limpiar_fund(df: pd.DataFrame, columnas: list[str]) -> pd.DataFrame:
+    for c in columnas:
+        if c not in df.columns:
+            df[c] = ""
+    df = df[columnas].copy()
+    df["sitio"] = pd.to_numeric(df["sitio"], errors="coerce")
+    df = df.dropna(subset=["sitio"])
+    df["sitio"] = df["sitio"].astype(int)
+    for c in ("inicio", "fin", "fecha"):
+        if c in df.columns:
+            df[c] = df[c].map(_fecha)
+    return df
+
+
+@st.cache_data(ttl=60, show_spinner="Cargando datos…")
+def leer_gantt_fundaciones() -> pd.DataFrame:
+    df = pd.DataFrame()
+    if modo_sheets():
+        if any(w.title.strip().lower() == "gantt_fundaciones" for w in _libro().worksheets()):
+            df = _registros(_hoja("gantt_fundaciones", GANTT_FUND_COLS))
+            if not df.empty:
+                df = _limpiar_fund(df, GANTT_FUND_COLS).dropna(subset=["inicio", "fin"])
+    if df.empty:  # sin hoja gantt_fundaciones: usa la Gantt incluida en la app (filas 52 a 62 de la carta Gantt)
+        df = _limpiar_fund(pd.read_csv(DATA / "gantt_fundaciones.csv"), GANTT_FUND_COLS)
+    return df
+
+
+@st.cache_data(ttl=60, show_spinner="Cargando datos…")
+def leer_estados_fundaciones() -> pd.DataFrame:
+    if modo_sheets():
+        df = _registros(_hoja("estados_fundaciones", ESTADO_FUND_COLS))
+    else:
+        local = DATA / "estados_fundaciones_local.csv"
+        df = pd.read_csv(local) if local.exists() else pd.DataFrame(columns=ESTADO_FUND_COLS)
+    if df.empty:
+        return pd.DataFrame(columns=ESTADO_FUND_COLS)
+    return _limpiar_fund(df, ESTADO_FUND_COLS)
+
+
+def guardar_estados_fundaciones(cambios: list[dict], usuario: str = "") -> None:
+    """cambios: [{sitio, estado, fecha(date)}]"""
+    ahora = datetime.now(TZ).strftime("%Y-%m-%d %H:%M")
+    filas = [[c["sitio"], c["estado"], c["fecha"].isoformat(), ahora, usuario] for c in cambios]
+    if modo_sheets():
+        _hoja("estados_fundaciones", ESTADO_FUND_COLS).append_rows(filas, value_input_option="RAW")
+    else:
+        local = DATA / "estados_fundaciones_local.csv"
+        nuevo = pd.DataFrame(filas, columns=ESTADO_FUND_COLS)
+        nuevo.to_csv(local, mode="a", header=not local.exists(), index=False)
+    leer_estados_fundaciones.clear()
