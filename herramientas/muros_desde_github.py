@@ -41,6 +41,13 @@ for e in m:
 CORRECCIONES = {("32-33/C", 4): "31-32/C", ("03-04/C", 2): "04-05/C"}
 for (k, i), dest in sorted(CORRECCIONES.items(), key=lambda x: -x[0][1]):
     tramos[dest]['partes'].append(tramos[k]['partes'].pop(i))
+# fuera trazos sueltos de la vectorización (lejos de todo lo demás)
+from shapely.geometry import LineString
+_todas = [(k, i, LineString(q)) for k in ('deslindes', 'limite', 'edificios') for i, q in enumerate(base[k])] + \
+         [('muro', 0, LineString(q)) for t in tramos.values() for q in t['partes']]
+for k in ('deslindes', 'limite'):
+    base[k] = [q for i, q in enumerate(base[k])
+               if min(o.distance(LineString(q)) for kk, j, o in _todas if (kk, j) != (k, i)) < 300]
 # número de sitio: centro entre "SITIO n" y el tipo de casa
 for i, (t, x, y) in enumerate(textos):
     mm = re.match(r'SITIO (\d+)', t)
