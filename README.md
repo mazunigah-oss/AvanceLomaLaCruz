@@ -6,7 +6,7 @@ y permite actualizar el estado desde una tabla por sitio. Los datos se guardan e
 ## Archivos
 - `app.py`: la app.
 - `storage.py`: lectura y guardado (Google Sheets; sin credenciales, modo prueba).
-- `data/plano.json`: plano aprobado de sitios y terrazas.
+- Plano único para los tres frentes (`LLC_Plano_dashboard_simple.dxf` de Fer): `data/plano.json` (sitios y terrazas), `data/casas.json` (planta de cada casa), `data/contexto.json` (calles, edificios ED-1/ED-2 y números de sitio) y `data/muros.json` (muros). Terrazas, muros y fundaciones se ven sobre el mismo dibujo; cada vista pinta solo su capa. Se regeneran con `python herramientas/plano_unico.py <LLC_Plano_dashboard_simple.dxf> herramientas/muros_referencia_dashboardmuros.json` (necesita ezdxf, shapely y numpy).
 - `data/gantt.csv`: carta Gantt de terrazas (de GANTT.xlsx: inicio = semana de "Entrega de plataformas por urbanizadora", fin = semana de "Relleno compactado" (fila 23)). Acceso y living de cada sitio comparten fechas; fondo de patio aún sin fechas.
 - `data/gantt_plantilla.csv`: plantilla vacía de la Gantt (una fila por sitio y terraza).
 
@@ -51,12 +51,12 @@ streamlit run app.py
 Sin el archivo `.streamlit/secrets.toml` corre en modo prueba (guarda en `data/estados_local.csv`).
 
 ## Muros de contención
-- Plano: `data/muros.json` = el plano de muros de DashboardMuros (deslindes, límite y los tramos de cada muro, zona casa y fondo de patio) tal cual, solo girado y escalado para quedar orientado como el plano de terrazas. Se genera con `python herramientas/muros_desde_github.py <dxf> herramientas/transformacion_muros.npy data/muros.json` (necesita ezdxf).
+- Plano: `data/muros.json` = los tramos de cada muro de DashboardMuros (zona casa y fondo de patio) llevados al plano único: `herramientas/plano_unico.py` ajusta la posición para que calcen con los deslindes del plano de Fer y los pega a ellos. La referencia (`herramientas/muros_referencia_dashboardmuros.json`, con las correcciones pedidas por Fer) salió de `python herramientas/muros_desde_github.py <dxf> herramientas/transformacion_muros.npy <salida.json>`.
 - Gantt: `data/gantt_muros.csv` (filas 26 Excavación a 41 Relleno de la carta Gantt, solo zona casa). Si la planilla tiene una hoja `gantt_muros` (tramo, sitio, inicio, fin), se usa esa.
 - Estados: hoja `estados_muros` (tramo, estado, fecha, registrado, usuario), la crea la app sola al primer uso.
 
 ## Fundaciones de casas
-- Plano: `data/casas.json` = planta de cada casa (capas CASA_01…CASA_48 de LLC_Plano_dashboard_simple.dxf), dibujada sobre el plano de terrazas.
+- Plano: `data/casas.json` = planta de cada casa (capas CASA_01…CASA_48 de LLC_Plano_dashboard_simple.dxf), sobre el mismo plano único.
 - Gantt: `data/gantt_fundaciones.csv` (fila 52 Excavación fundaciones con miniexcavadora a fila 62 Hormigón de fundaciones). Se regenera con `python herramientas/fundaciones_desde_dxf.py <plano.dxf> <GANTT.xlsx> [fila_inicio] [fila_fin]`. Si la planilla tiene una hoja `gantt_fundaciones` (sitio, inicio, fin), se usa esa.
 - Estados: hoja `estados_fundaciones` (sitio, estado, fecha, registrado, usuario), la crea la app sola al primer uso.
 

@@ -1,4 +1,4 @@
-"""Loma La Cruz: avance de obra vs carta Gantt (terrazas y muros de contención)."""
+"""Loma La Cruz: avance de obra vs carta Gantt (terrazas, muros de contención y fundaciones de casas)."""
 from __future__ import annotations
 
 import json
@@ -46,29 +46,17 @@ def leer_plano():
 
 @st.cache_data
 def _plano(version: float):
-    feats = _json("plano.json")["features"]
     out = []
-    for f in feats:
+    for f in _json("plano.json")["features"]:
         ring = f["geometry"]["coordinates"][0]
-        xs = [p[0] for p in ring]
-        ys = [p[1] for p in ring]
-        a = cx = cy = 0.0
-        for i in range(len(ring) - 1):
-            x0, y0 = ring[i]
-            x1, y1 = ring[i + 1]
-            c = x0 * y1 - x1 * y0
-            a += c
-            cx += (x0 + x1) * c
-            cy += (y0 + y1) * c
-        a *= 0.5
-        cen = (cx / (6 * a), cy / (6 * a)) if a else (sum(xs) / len(xs), sum(ys) / len(ys))
         p = f["properties"]
-        out.append({"sitio": p["sitio"], "elemento": p["elemento"], "tipo": p["tipo"], "x": xs, "y": ys, "centro": cen})
+        out.append({"sitio": p["sitio"], "elemento": p["elemento"], "tipo": p["tipo"],
+                    "x": [q[0] for q in ring], "y": [q[1] for q in ring]})
     return out
 
 
 def leer_muros() -> list[dict]:
-    """Tramos de muro (divisiones de cada muro), tal como vienen en el DXF de DashboardMuros."""
+    """Tramos de muro de DashboardMuros llevados al plano de Fer (herramientas/plano_unico.py)."""
     return _json("muros.json")["tramos"]
 
 
@@ -129,50 +117,16 @@ def fecha_txt(d) -> str:
 
 
 # ---------- dibujo ----------
-def mapa_terrazas(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
-    by = {(r.sitio, r.terraza): r for r in df.itertuples()}
-    fig = go.Figure()
-    for f in leer_plano():
-        if f["elemento"] == "sitio":
-            continue
-        r = by.get((f["sitio"], f["elemento"]))
-        valor = getattr(r, columna) if r is not None else "Sin Gantt"
-        hover = (
-            f"<b>Sitio {f['sitio']} · {NOMBRE.get(f['elemento'], f['elemento'])}</b><br>Casa {f['tipo']}"
-            + (f"<br>Gantt: {fecha_txt(r.inicio)} → {fecha_txt(r.fin)}<br>Según Gantt: {r.plan}"
-               f"<br>Real: {r.real}" + (f" (desde {fecha_txt(r.desde)})" if not pd.isna(r.desde) else "")
-               + (f"<br><b>{r.comparacion}</b>" if columna == "comparacion" else "") if r is not None else "")
-        )
-        fig.add_trace(go.Scatter(
-            x=f["x"], y=f["y"], fill="toself", mode="lines", fillcolor=COLOR.get(valor, "#EEEEEE"),
-            line=dict(color="white", width=0.8), hoveron="fills", hoverinfo="text", text=hover, showlegend=False,
-        ))
-    _sitios(fig, "#333")
-    return _formato(fig, alto)
+# Un solo plano para los tres frentes (LLC_Plano_dashboard_simple de Fer): contexto, edificios, terrazas, casas,
+# deslindes de sitio y números se dibujan igual en todas las vistas; cada frente pinta solo su propia capa
+# (terrazas, muros o casas) y lo demás queda en gris claro.
+FONDO = "#F4F5F7"          # terrazas y casas cuando no son el frente que se mira
+BORDE_SITIO = "#5A5F66"
 
 
-def _sitios(fig: go.Figure, color: str):
-    sitios = [f for f in leer_plano() if f["elemento"] == "sitio"]
-    for f in sitios:
-        fig.add_trace(go.Scatter(x=f["x"], y=f["y"], mode="lines", line=dict(color=color, width=1),
-                                 hoverinfo="skip", showlegend=False))
-    fig.add_trace(go.Scatter(
-        x=[f["centro"][0] for f in sitios], y=[f["centro"][1] for f in sitios], mode="text",
-        text=[str(f["sitio"]) for f in sitios], textfont=dict(size=11, color="#111"), hoverinfo="skip", showlegend=False,
-    ))
-
-
-def _formato(fig: go.Figure, alto: int) -> go.Figure:
-    fig.update_xaxes(visible=False, scaleanchor="y", scaleratio=1)
-    fig.update_yaxes(visible=False)
-    fig.update_layout(height=alto, margin=dict(l=0, r=0, t=0, b=0), plot_bgcolor="rgba(0,0,0,0)",
-                      paper_bgcolor="rgba(0,0,0,0)", hoverlabel=dict(bgcolor="white", font_color="#1F2328"),
-                      dragmode="pan", template="plotly_white")
-    return fig
-
-
-def leer_base_muros() -> dict:
-    return _json("muros.json")["base"]
+def leer_contexto() -> dict:
+    """Calles y bordes (capa CONTEXTO), edificios ED-1 y ED-2 y posición de los números de sitio."""
+    return _json("contexto.json")
 
 
 def _lineas(lista):
@@ -183,74 +137,111 @@ def _lineas(lista):
     return xs, ys
 
 
-def mapa_muros(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
-    """Plano de muros de DashboardMuros (deslindes, límite y muros), orientado como el plano de terrazas."""
-    by = {r.tramo: r for r in df.itertuples()}
-    base = leer_base_muros()
+def _trazo(fig: go.Figure, lista, color: str, ancho: float, relleno: str | None = None):
+    """Varias líneas o polígonos sin información al pasar el mouse, en una sola capa."""
+    xs, ys = _lineas(lista)
+    fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=color, width=ancho), hoverinfo="skip",
+                             showlegend=False, **({"fill": "toself", "fillcolor": relleno} if relleno else {})))
+
+
+def _poligono(fig: go.Figure, x, y, relleno: str, borde: str, ancho: float, texto: str):
+    fig.add_trace(go.Scatter(x=x, y=y, fill="toself", mode="lines", fillcolor=relleno, line=dict(color=borde, width=ancho),
+                             hoveron="fills", hoverinfo="text", text=texto, showlegend=False))
+
+
+def plano(terraza=None, casa=None, muros=None, alto: int = 470) -> go.Figure:
+    """terraza(f) y casa(c) devuelven (color, texto) para pintar esa capa; muros es una lista de (partes, color, texto)."""
+    ctx, feats = leer_contexto(), leer_plano()
+    tipos = {f["sitio"]: f["tipo"] for f in feats if f["elemento"] == "sitio"}
     fig = go.Figure()
-    for capa, color, ancho in (("limite", "#D9A7D9", 0.8), ("edificios", "#A9B4E8", 0.8), ("deslindes", "#7A8088", 0.8)):
-        xs, ys = _lineas(base[capa])
-        fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=color, width=ancho),
-                                 hoverinfo="skip", showlegend=False))
+    terrazas = [f for f in feats if f["elemento"] != "sitio"]
+    if terraza:
+        for f in terrazas:
+            color, texto = terraza(f)
+            _poligono(fig, f["x"], f["y"], color, "white", 0.8, texto)
+    else:
+        _trazo(fig, [list(zip(f["x"], f["y"])) for f in terrazas], "white", 0.8, FONDO)
+    _trazo(fig, ctx["contexto"], "#B8BDC4", 0.8)
+    _trazo(fig, [e["puntos"] for e in ctx["edificios"]], "#8C93A0", 0.8, "#E4E7EC")
+    if casa:
+        for c in leer_casas():
+            color, texto = casa(c)
+            _poligono(fig, [p[0] for p in c["puntos"]], [p[1] for p in c["puntos"]], color, BORDE_SITIO, 0.8, texto)
+    else:
+        _trazo(fig, [c["puntos"] for c in leer_casas()], "#BFC4CB", 0.6)
+    _trazo(fig, [list(zip(f["x"], f["y"])) for f in feats if f["elemento"] == "sitio"], BORDE_SITIO, 0.9)
+    for partes, color, texto in muros or []:
+        xs, ys = _lineas(partes)
+        fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=color, width=3), hoverinfo="text",
+                                 text=texto, showlegend=False))
+    eds = ctx["edificios"]
+    fig.add_trace(go.Scatter(
+        x=[sum(p[0] for p in e["puntos"][:-1]) / (len(e["puntos"]) - 1) for e in eds],
+        y=[sum(p[1] for p in e["puntos"][:-1]) / (len(e["puntos"]) - 1) for e in eds],
+        mode="text", text=[e["nombre"] for e in eds], textfont=dict(size=10, color="#5A5F66"), hoverinfo="skip", showlegend=False,
+    ))
+    num = ctx["numeros"]
+    fig.add_trace(go.Scatter(
+        x=[n["x"] for n in num], y=[n["y"] for n in num], mode="text", text=[str(n["sitio"]) for n in num],
+        textfont=dict(size=11, color="#111"), hovertext=[f"Sitio {n['sitio']} · Casa {tipos.get(n['sitio'], '')}" for n in num],
+        hoverinfo="text", showlegend=False,
+    ))
+    return _formato(fig, alto)
+
+
+def _detalle(r, columna: str) -> str:
+    return ((f"<br>Gantt: {fecha_txt(r.inicio)} → {fecha_txt(r.fin)}" if r.plan != "Sin Gantt" else "<br>Sin fechas en la Gantt")
+            + f"<br>Según Gantt: {r.plan}<br>Real: {r.real}"
+            + (f" (desde {fecha_txt(r.desde)})" if not pd.isna(r.desde) else "")
+            + (f"<br><b>{r.comparacion}</b>" if columna == "comparacion" else ""))
+
+
+def mapa_terrazas(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
+    by = {(r.sitio, r.terraza): r for r in df.itertuples()}
+
+    def terraza(f):
+        r = by.get((f["sitio"], f["elemento"]))
+        titulo = f"<b>Sitio {f['sitio']} · {NOMBRE.get(f['elemento'], f['elemento'])}</b><br>Casa {f['tipo']}"
+        if r is None:
+            return COLOR["Sin Gantt"], titulo
+        return COLOR.get(getattr(r, columna), "#EEEEEE"), titulo + _detalle(r, columna)
+
+    return plano(terraza=terraza, alto=alto)
+
+
+def mapa_muros(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
+    by = {r.tramo: r for r in df.itertuples()}
+    muros = []
     for t in leer_muros():
         if not t["partes"]:
             continue
         r = by[t["id"]]
         valor = getattr(r, columna)
-        xs, ys = _lineas(t["partes"])
         zona = "zona casa" if t["zona"] == "casa" else "zona patio"
-        hover = (f"<b>Muro {t['muro']} · {zona}</b><br>Sitio {t['sitio']}"
-                 + (f"<br>Gantt: {fecha_txt(r.inicio)} → {fecha_txt(r.fin)}" if r.plan != "Sin Gantt" else "<br>Sin fechas en la Gantt")
-                 + f"<br>Según Gantt: {r.plan}<br>Real: {r.real}"
-                 + (f" (desde {fecha_txt(r.desde)})" if not pd.isna(r.desde) else "")
-                 + (f"<br><b>{r.comparacion}</b>" if columna == "comparacion" else "")
-                 + ("<br><i>Ubicación aproximada</i>" if t.get("aproximado") else ""))
-        sin = valor == "Sin Gantt"
-        fig.add_trace(go.Scatter(
-            x=xs, y=ys, mode="lines", hoverinfo="text", text=hover, showlegend=False,
-            # mismo trazo continuo en todos los planos (zona casa y fondo de patio);
-            # sin fechas en la Gantt se pinta gris como "No iniciado" (el detalle queda en el cuadro al pasar el mouse)
-            line=dict(color=COLOR["No iniciado"] if sin else COLOR.get(valor, "#9AA0A6"), width=3),
-        ))
-    fig.add_trace(go.Scatter(
-        x=[b["x"] for b in base["sitios"]], y=[b["y"] for b in base["sitios"]], mode="text",
-        text=[str(b["sitio"]) for b in base["sitios"]], textfont=dict(size=11, color="#111"),
-        hovertext=[f"Sitio {b['sitio']} · Casa {b['tipo']}" for b in base["sitios"]], hoverinfo="text", showlegend=False,
-    ))
-    return _formato(fig, alto)
+        # mismo trazo continuo en todos los planos (zona casa y fondo de patio); sin fechas en la Gantt se pinta
+        # gris como "No iniciado" (el detalle queda en el cuadro al pasar el mouse)
+        color = COLOR["No iniciado"] if valor == "Sin Gantt" else COLOR.get(valor, "#9AA0A6")
+        muros.append((t["partes"], color, f"<b>Muro {t['muro']} · {zona}</b><br>Sitio {t['sitio']}" + _detalle(r, columna)))
+    return plano(muros=muros, alto=alto)
 
 
 def mapa_fundaciones(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
-    """Plano de terrazas en gris claro de fondo y la planta de cada casa pintada según su estado."""
     by = {r.sitio: r for r in df.itertuples()}
-    fig = go.Figure()
-    for f in leer_plano():
-        if f["elemento"] != "sitio":
-            fig.add_trace(go.Scatter(x=f["x"], y=f["y"], fill="toself", mode="lines", fillcolor="#F6F7F8",
-                                     line=dict(color="#E3E5E8", width=0.6), hoverinfo="skip", showlegend=False))
-    for f in leer_plano():
-        if f["elemento"] == "sitio":
-            fig.add_trace(go.Scatter(x=f["x"], y=f["y"], mode="lines", line=dict(color="#7A8088", width=0.8),
-                                     hoverinfo="skip", showlegend=False))
-    for c in leer_casas():
+
+    def casa(c):
         r = by[c["sitio"]]
-        valor = getattr(r, columna)
-        hover = (f"<b>Sitio {c['sitio']} · Casa {r.tipo}</b>"
-                 + (f"<br>Gantt: {fecha_txt(r.inicio)} → {fecha_txt(r.fin)}" if r.plan != "Sin Gantt" else "<br>Sin fechas en la Gantt")
-                 + f"<br>Según Gantt: {r.plan}<br>Real: {r.real}"
-                 + (f" (desde {fecha_txt(r.desde)})" if not pd.isna(r.desde) else "")
-                 + (f"<br><b>{r.comparacion}</b>" if columna == "comparacion" else ""))
-        fig.add_trace(go.Scatter(
-            x=[p[0] for p in c["puntos"]], y=[p[1] for p in c["puntos"]], fill="toself", mode="lines",
-            fillcolor=COLOR.get(valor, "#EEEEEE"), line=dict(color="#5A5F66", width=0.8),
-            hoveron="fills", hoverinfo="text", text=hover, showlegend=False,
-        ))
-    sitios = [f for f in leer_plano() if f["elemento"] == "sitio"]
-    fig.add_trace(go.Scatter(
-        x=[f["centro"][0] for f in sitios], y=[f["centro"][1] for f in sitios], mode="text",
-        text=[str(f["sitio"]) for f in sitios], textfont=dict(size=11, color="#111"), hoverinfo="skip", showlegend=False,
-    ))
-    return _formato(fig, alto)
+        return COLOR.get(getattr(r, columna), "#EEEEEE"), f"<b>Sitio {c['sitio']} · Casa {r.tipo}</b>" + _detalle(r, columna)
+
+    return plano(casa=casa, alto=alto)
+
+
+def _formato(fig: go.Figure, alto: int) -> go.Figure:
+    fig.update_xaxes(visible=False, scaleanchor="y", scaleratio=1)
+    fig.update_yaxes(visible=False)
+    fig.update_layout(height=alto, margin=dict(l=0, r=0, t=0, b=0), plot_bgcolor="rgba(0,0,0,0)",
+                      paper_bgcolor="rgba(0,0,0,0)", hoverlabel=dict(bgcolor="white", font_color="#1F2328"),
+                      dragmode="pan", template="plotly_white")
+    return fig
 
 
 def simbologia(items: list[str], conteo: dict | None = None):
