@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -14,8 +14,6 @@ import storage
 
 st.set_page_config(page_title="Loma La Cruz · Avance de obra", page_icon="🏗️", layout="wide")
 
-TERRAZAS = ["acceso", "living", "fondo_patio"]
-NOMBRE = {"acceso": "Acceso", "living": "Living", "fondo_patio": "Fondo de patio"}
 ESTADOS = ["No iniciado", "En proceso", "Listo"]
 RANGO = {e: i for i, e in enumerate(ESTADOS)}
 COLOR = {
@@ -23,6 +21,15 @@ COLOR = {
     "Coincide": "#3BAA5C", "Atrasado": "#E0605E", "Adelantado": "#3AAEF0",
 }
 HOY = datetime.now(ZoneInfo("America/Santiago")).date()
+
+
+def viernes(d: date) -> date:
+    """Corte semanal de avance (Fer): el viernes de esa semana o el anterior. Lo cargado entre un viernes y el
+    jueves siguiente cuenta para ese viernes."""
+    return d - timedelta(days=(d.weekday() - 4) % 7)
+
+
+CORTE_ACTUAL = viernes(HOY)
 
 
 # ---------- datos ----------
@@ -65,13 +72,34 @@ def leer_casas() -> list[dict]:
     return _json("casas.json")["casas"]
 
 
-def base_fundaciones() -> pd.DataFrame:
-    tipos = {f["sitio"]: f["tipo"] for f in leer_plano() if f["elemento"] == "sitio"}
-    return pd.DataFrame([{"sitio": c["sitio"], "tipo": tipos.get(c["sitio"], "")} for c in leer_casas()])
+def base_sitios() -> pd.DataFrame:
+    """Una fila por sitio (terrazas y fundaciones se presentan por sitio)."""
+    return pd.DataFrame(sorted(({"sitio": f["sitio"], "tipo": f["tipo"]} for f in leer_plano() if f["elemento"] == "sitio"),
+                               key=lambda r: r["sitio"]))
 
 
-def base_terrazas() -> pd.DataFrame:
-    return pd.DataFrame([{"sitio": s, "terraza": t} for s in range(1, 49) for t in TERRAZAS])
+def gantt_terrazas_por_sitio(gantt: pd.DataFrame) -> pd.DataFrame:
+    """La Gantt de terrazas trae acceso y living (fondo de patio aún sin fechas): el sitio va del primer inicio al último fin."""
+    g = gantt[gantt["terraza"].isin(["acceso", "living"])]
+    return g.groupby("sitio", as_index=False).agg(inicio=("inicio", "min"), fin=("fin", "max"))
+
+
+def estados_terrazas_por_sitio(estados: pd.DataFrame) -> pd.DataFrame:
+    """Historial por sitio a partir del de acceso y living: Listo cuando ambas terrazas están listas,
+    En proceso cuando alguna empezó y No iniciado si ninguna."""
+    ev = estados[estados["terraza"].isin(["acceso", "living"]) & estados["fecha"].notna() & estados["estado"].isin(ESTADOS)]
+    filas = []
+    for sitio, g in ev.sort_values(["fecha", "registrado"]).groupby("sitio"):
+        est, ant = {"acceso": "No iniciado", "living": "No iniciado"}, "No iniciado"
+        for fecha, h in g.groupby("fecha", sort=True):
+            for r in h.itertuples():
+                est[r.terraza] = r.estado
+            nuevo = ("Listo" if all(e == "Listo" for e in est.values())
+                     else "No iniciado" if all(e == "No iniciado" for e in est.values()) else "En proceso")
+            if nuevo != ant:
+                filas.append({"sitio": sitio, "estado": nuevo, "fecha": fecha, "registrado": h["registrado"].max()})
+                ant = nuevo
+    return pd.DataFrame(filas, columns=["sitio", "estado", "fecha", "registrado"])
 
 
 def base_muros() -> pd.DataFrame:
@@ -81,7 +109,7 @@ def base_muros() -> pd.DataFrame:
 
 def estado_a_fecha(base: pd.DataFrame, gantt: pd.DataFrame, estados: pd.DataFrame, corte: date,
                    clave: list[str]) -> pd.DataFrame:
-    """Una fila por elemento (terraza o tramo de muro): estado según Gantt, estado real y comparación a la fecha."""
+    """Una fila por elemento (sitio o tramo de muro): estado según Gantt, estado real y comparación al corte."""
     g = gantt[clave + ["inicio", "fin"]].drop_duplicates(clave, keep="last")
     df = base.merge(g, on=clave, how="left")
 
@@ -149,18 +177,20 @@ def _poligono(fig: go.Figure, x, y, relleno: str, borde: str, ancho: float, text
                              hoveron="fills", hoverinfo="text", text=texto, showlegend=False))
 
 
-def plano(terraza=None, casa=None, muros=None, alto: int = 470) -> go.Figure:
-    """terraza(f) y casa(c) devuelven (color, texto) para pintar esa capa; muros es una lista de (partes, color, texto)."""
+def plano(sitio=None, casa=None, muros=None, alto: int = 470) -> go.Figure:
+    """sitio(f) y casa(c) devuelven (color, texto) para pintar esa capa; muros es una lista de (partes, color, texto)."""
     ctx, feats = leer_contexto(), leer_plano()
     tipos = {f["sitio"]: f["tipo"] for f in feats if f["elemento"] == "sitio"}
     fig = go.Figure()
-    terrazas = [f for f in feats if f["elemento"] != "sitio"]
-    if terraza:
-        for f in terrazas:
-            color, texto = terraza(f)
-            _poligono(fig, f["x"], f["y"], color, "white", 0.8, texto)
+    terrazas = [list(zip(f["x"], f["y"])) for f in feats if f["elemento"] != "sitio"]
+    if sitio:   # el sitio completo pintado según su estado; las terrazas quedan marcadas con líneas blancas
+        for f in feats:
+            if f["elemento"] == "sitio":
+                color, texto = sitio(f)
+                _poligono(fig, f["x"], f["y"], color, color, 0.5, texto)
+        _trazo(fig, terrazas, "white", 0.8)
     else:
-        _trazo(fig, [list(zip(f["x"], f["y"])) for f in terrazas], "white", 0.8, FONDO)
+        _trazo(fig, terrazas, "white", 0.8, FONDO)
     _trazo(fig, ctx["contexto"], "#B8BDC4", 0.8)
     _trazo(fig, [e["puntos"] for e in ctx["edificios"]], "#8C93A0", 0.8, "#E4E7EC")
     if casa:
@@ -197,16 +227,17 @@ def _detalle(r, columna: str) -> str:
 
 
 def mapa_terrazas(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
-    by = {(r.sitio, r.terraza): r for r in df.itertuples()}
+    """Estado de terrazas presentado por sitio (acceso y living juntos)."""
+    by = {r.sitio: r for r in df.itertuples()}
 
-    def terraza(f):
-        r = by.get((f["sitio"], f["elemento"]))
-        titulo = f"<b>Sitio {f['sitio']} · {NOMBRE.get(f['elemento'], f['elemento'])}</b><br>Casa {f['tipo']}"
+    def sitio(f):
+        r = by.get(f["sitio"])
+        titulo = f"<b>Sitio {f['sitio']} · terrazas</b><br>Casa {f['tipo']}"
         if r is None:
             return COLOR["Sin Gantt"], titulo
         return COLOR.get(getattr(r, columna), "#EEEEEE"), titulo + _detalle(r, columna)
 
-    return plano(terraza=terraza, alto=alto)
+    return plano(sitio=sitio, alto=alto)
 
 
 def mapa_muros(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
@@ -302,8 +333,8 @@ try:
         gantt = storage.leer_gantt_fundaciones()
         estados = storage.leer_estados_fundaciones()
     else:
-        gantt = storage.leer_gantt()
-        estados = storage.leer_estados()
+        gantt = gantt_terrazas_por_sitio(storage.leer_gantt())
+        estados = estados_terrazas_por_sitio(storage.leer_estados())
 except Exception as e:  # problema de conexión con Google Sheets
     msg = f"{type(e).__name__}: {e}"
     st.error("No se pudo leer la planilla de Google.\n\n"
@@ -313,16 +344,25 @@ except Exception as e:  # problema de conexión con Google Sheets
              f"Detalle técnico: `{msg[:500]}`")
     st.stop()
 
-corte = st.date_input(f"Estado {TITULO} a fecha", value=HOY, format="DD/MM/YYYY")
+# Corte semanal: el avance se mira al viernes de cada semana (lo cargado de viernes a jueves cuenta para ese viernes).
+if ss.editando:
+    corte = CORTE_ACTUAL
+else:
+    fechas = pd.concat([gantt["inicio"], gantt["fin"], estados["fecha"]]).dropna()
+    primero = viernes(min(fechas.min(), CORTE_ACTUAL)) if len(fechas) else CORTE_ACTUAL
+    ultimo = max(viernes(fechas.max()) + timedelta(days=7), CORTE_ACTUAL) if len(fechas) else CORTE_ACTUAL
+    viernes_ = [primero + timedelta(days=7 * i) for i in range((ultimo - primero).days // 7 + 1)]
+    corte = st.selectbox(
+        f"Estado {TITULO} al corte del viernes", viernes_, index=viernes_.index(CORTE_ACTUAL),
+        format_func=lambda d: f"Viernes {fecha_txt(d)}" + (" · corte de esta semana" if d == CORTE_ACTUAL else ""),
+        help="Lo cargado entre un viernes y el jueves siguiente cuenta para el corte de ese viernes.",
+    )
 if MUROS:
     df = estado_a_fecha(base_muros(), gantt, estados, corte, ["tramo"])
     mapa = mapa_muros
-elif FUND:
-    df = estado_a_fecha(base_fundaciones(), gantt, estados, corte, ["sitio"])
-    mapa = mapa_fundaciones
 else:
-    df = estado_a_fecha(base_terrazas(), gantt, estados, corte, ["sitio", "terraza"])
-    mapa = mapa_terrazas
+    df = estado_a_fecha(base_sitios(), gantt, estados, corte, ["sitio"])
+    mapa = mapa_fundaciones if FUND else mapa_terrazas
 
 con_gantt = df[df["plan"] != "Sin Gantt"]
 n_gantt = len(con_gantt)
@@ -348,27 +388,19 @@ if MUROS:
         avisos.append("no se pudieron ubicar en el plano actual: " + ", ".join(nd) + " (sí aparecen en la tabla)")
     if avisos:
         st.info("Muros: " + "; ".join(avisos) + ".")
-elif FUND:
-    if len(sin_gantt):
-        st.info("Sin fechas en la carta Gantt (no cuentan en la comparación): sitio "
-                + ", ".join(map(str, sorted(sin_gantt["sitio"]))) + ".")
 elif len(sin_gantt):
-    partes = []
-    for t in TERRAZAS:
-        sitios = sorted(sin_gantt.loc[sin_gantt["terraza"] == t, "sitio"].unique())
-        if len(sitios) == 48:
-            partes.append(f"{NOMBRE[t]} (todos los sitios)")
-        elif sitios:
-            partes.append(f"{NOMBRE[t]}: sitios {', '.join(map(str, sitios))}")
-    st.info("Sin fechas en la carta Gantt (se muestran en blanco y no cuentan en la comparación): " + "; ".join(partes) + ".")
+    st.info("Sin fechas en la carta Gantt (no cuentan en la comparación): sitio "
+            + ", ".join(map(str, sorted(sin_gantt["sitio"]))) + ".")
 
 c1, c2, c3, c4 = st.columns(4)
-elem = "Tramos de muro listos" if MUROS else "Fundaciones listas" if FUND else "Terrazas listas"
-c1.metric(f"{elem} (real)", f"{listo_real} / {n_gantt}", help="Solo los que tienen fechas en la carta Gantt.")
-c2.metric("Listos según Gantt" if MUROS else "Listas según Gantt", f"{listo_plan} / {n_gantt}",
+elem = "Tramos de muro listos" if MUROS else "Fundaciones listas" if FUND else "Sitios con terrazas listas"
+a_ = "a" if FUND else "o"
+c1.metric(f"{elem} (real)", f"{listo_real} / {n_gantt}", help="Solo los que tienen fechas en la carta Gantt."
+          + ("" if MUROS or FUND else " Un sitio está listo cuando su acceso y su living están listos."))
+c2.metric(f"List{a_}s según Gantt", f"{listo_plan} / {n_gantt}",
           delta=listo_real - listo_plan, delta_color="normal", help="El número de abajo es la diferencia real menos Gantt.")
-c3.metric("Atrasados" if MUROS else "Atrasadas", cnt.get("Atrasado", 0))
-c4.metric("Adelantados" if MUROS else "Adelantadas", cnt.get("Adelantado", 0))
+c3.metric(f"Atrasad{a_}s", cnt.get("Atrasado", 0))
+c4.metric(f"Adelantad{a_}s", cnt.get("Adelantado", 0))
 
 # ---------- modo edición ----------
 if ss.editando:
@@ -384,8 +416,10 @@ if ss.editando:
         st.stop()
 
     st.caption("Cambia el estado en las celdas que correspondan y presiona **Cargar información**. "
-               "La tabla parte con el estado a la fecha elegida arriba.")
-    fecha_cambio = st.date_input("Fecha del cambio", value=HOY, format="DD/MM/YYYY", key="fecha_cambio")
+               f"La tabla parte con el estado al corte de esta semana, y lo que cargues queda con fecha de corte "
+               f"**viernes {fecha_txt(CORTE_ACTUAL)}** (todo lo cargado entre ese viernes y el jueves siguiente "
+               "cuenta para esa semana).")
+    fecha_cambio = CORTE_ACTUAL
     col_estado = lambda n: st.column_config.SelectboxColumn(n, options=ESTADOS, required=True, width="medium")
     cambios = []
     if MUROS:
@@ -401,7 +435,7 @@ if ss.editando:
         for (_, a), (_, e) in zip(actual.iterrows(), editado.iterrows()):
             if a["Estado"] != e["Estado"]:
                 cambios.append({"tramo": a["Tramo"], "estado": e["Estado"], "fecha": fecha_cambio})
-    elif FUND:
+    else:
         actual = df.sort_values("sitio")[["sitio", "tipo", "real"]].reset_index(drop=True)
         actual.columns = ["Sitio", "Casa", "Estado"]
         editado = st.data_editor(
@@ -412,27 +446,17 @@ if ss.editando:
         )
         for (_, a), (_, e) in zip(actual.iterrows(), editado.iterrows()):
             if a["Estado"] != e["Estado"]:
-                cambios.append({"sitio": int(a["Sitio"]), "estado": e["Estado"], "fecha": fecha_cambio})
-    else:
-        actual = df.pivot(index="sitio", columns="terraza", values="real")[TERRAZAS].reset_index()
-        actual.columns = ["Sitio", "Acceso", "Living", "Fondo de patio"]
-        editado = st.data_editor(
-            actual, hide_index=True, width="stretch", height=min(38 * 49 + 3, 900), key="editor",
-            disabled=["Sitio"],
-            column_config={"Sitio": st.column_config.NumberColumn("Sitio", width="small"),
-                           "Acceso": col_estado("Acceso"), "Living": col_estado("Living"),
-                           "Fondo de patio": col_estado("Fondo de patio")},
-        )
-        for (_, a), (_, e) in zip(actual.iterrows(), editado.iterrows()):
-            for col, t in zip(["Acceso", "Living", "Fondo de patio"], TERRAZAS):
-                if a[col] != e[col]:
-                    cambios.append({"sitio": int(a["Sitio"]), "terraza": t, "estado": e[col], "fecha": fecha_cambio})
-    st.caption(f"**{len(cambios)}** cambios sin guardar.")
+                if FUND:
+                    cambios.append({"sitio": int(a["Sitio"]), "estado": e["Estado"], "fecha": fecha_cambio})
+                else:   # terrazas por sitio: el estado se guarda para acceso y living
+                    cambios += [{"sitio": int(a["Sitio"]), "terraza": t, "estado": e["Estado"], "fecha": fecha_cambio}
+                                for t in ("acceso", "living")]
+    st.caption(f"**{(len(cambios) // 2) if not (MUROS or FUND) else len(cambios)}** cambios sin guardar.")
     if st.button("Cargar información", type="primary", disabled=not cambios):
         (storage.guardar_estados_muros if MUROS else storage.guardar_estados_fundaciones if FUND
          else storage.guardar_estados)(cambios)
         ss.pop("editor", None)
-        ss.guardado = len(cambios)
+        ss.guardado = True
         st.rerun()
     if ss.pop("guardado", None):
         st.success("Cambios guardados. Los planos ya muestran el nuevo estado.")
@@ -445,7 +469,7 @@ vista = st.segmented_control("Vista", ["Real vs Gantt", "Diferencias", "Tabla po
 if vista == "Real vs Gantt":
     a, b, c = st.columns([5, 5, 2])
     with a:
-        st.markdown(f"#### Estado {fecha_txt(corte)}")
+        st.markdown(f"#### Estado al viernes {fecha_txt(corte)}")
         st.plotly_chart(mapa(df, "real"), width="stretch", key="m_real")
     with b:
         st.markdown("#### Estado según Gantt")
@@ -462,7 +486,7 @@ if vista == "Real vs Gantt":
 elif vista == "Diferencias":
     a, c = st.columns([8, 2])
     with a:
-        st.markdown(f"#### Real comparado con la Gantt · {fecha_txt(corte)}")
+        st.markdown(f"#### Real comparado con la Gantt · viernes {fecha_txt(corte)}")
         st.plotly_chart(mapa(df, "comparacion", alto=620), width="stretch", key="m_dif")
     with c:
         st.write("")
@@ -470,8 +494,8 @@ elif vista == "Diferencias":
         if MUROS:
             st.caption("El fondo de patio aún no tiene fechas en la Gantt, por eso sale gris en el plano según Gantt.")
 
-elif FUND:
-    st.markdown(f"#### Estado Fundaciones por sitio · {fecha_txt(corte)}")
+elif not MUROS:
+    st.markdown(f"#### Estado {TITULO} por sitio · viernes {fecha_txt(corte)}")
     t = df.sort_values("sitio")
     tabla = pd.DataFrame({
         "Sitio": t["sitio"], "Casa": t["tipo"], "Real": t["real"], "Según Gantt": t["plan"],
@@ -484,8 +508,8 @@ elif FUND:
     st.dataframe(estilo, width="stretch", hide_index=True, height=38 * 49 + 3)
     st.caption("Fondo rojo: atrasado; azul: adelantado respecto de la Gantt.")
 
-elif MUROS:
-    st.markdown(f"#### Estado Muros por sitio · {fecha_txt(corte)}")
+else:
+    st.markdown(f"#### Estado Muros por sitio · viernes {fecha_txt(corte)}")
     t = df.sort_values(["sitio", "tramo"]).copy()
     tabla = pd.DataFrame({
         "Sitio": t["sitio"], "Muro": t["muro"], "Zona": t["zona"].map({"casa": "Casa", "patio": "Patio"}),
@@ -500,30 +524,20 @@ elif MUROS:
     st.caption("Fondo rojo: atrasado; azul: adelantado respecto de la Gantt. Los muros entre dos sitios se asignan "
                "al sitio de número menor y usan sus fechas de la Gantt.")
 
-else:
-    st.markdown(f"#### Estado Terrazas por sitio · {fecha_txt(corte)}")
-    sim = {"Listo": "✔", "En proceso": "◐", "No iniciado": ""}
-    tabla = df.pivot(index="sitio", columns="terraza", values="real")[TERRAZAS].apply(lambda s: s.map(sim))
-    comp = df.pivot(index="sitio", columns="terraza", values="comparacion")[TERRAZAS]
-    tabla.index.name = "Sitio"
-    tabla.columns = [NOMBRE[t] for t in TERRAZAS]
-    estilo = tabla.style.apply(
-        lambda _: comp.map(lambda v: f"background-color:{COLOR[v]};color:white" if v in ("Atrasado", "Adelantado") else "").values,
-        axis=None,
-    )
-    st.dataframe(estilo, width="stretch", height=38 * 49 + 3)
-    st.caption("✔ Listo · ◐ En proceso · vacío: no iniciado. Fondo rojo: atrasado; azul: adelantado respecto de la Gantt.")
-
 with st.expander("Cómo se compara con la carta Gantt"):
-    el = "un tramo de muro" if MUROS else "la fundación de una casa" if FUND else "una terraza"
+    el = "un tramo de muro" if MUROS else "la fundación de una casa" if FUND else "un sitio"
     st.markdown(
-        f"- **Según Gantt**: a la fecha elegida, {el} está *No iniciado* antes de su fecha de inicio, "
+        "- **Corte semanal**: el avance se mira al viernes de cada semana. Lo cargado entre un viernes y el jueves "
+        "siguiente queda con la fecha de ese viernes.\n"
+        f"- **Según Gantt**: al viernes elegido, {el} está *No iniciado* antes de su fecha de inicio, "
         "*En proceso* entre inicio y fin, y *Listo* desde su fecha de fin.\n"
-        f"- **Real**: el último estado cargado para {el} con fecha igual o anterior a la elegida.\n"
+        f"- **Real**: el último estado cargado para {el} con fecha de corte igual o anterior a la elegida.\n"
         "- **Diferencias**: *Coincide* si ambos son iguales; *Atrasado* si el real va detrás del plan; "
         "*Adelantado* si va delante; *No iniciado* si ninguno ha empezado."
         + ("\n- **Muros**: la Gantt de muros va de *Excavación* (inicio) a *Relleno* (fin) y solo tiene fechas para "
            "los muros de zona casa." if MUROS else
            "\n- **Fundaciones**: la Gantt va de *Excavación fundaciones con miniexcavadora* (inicio) a "
-           "*Hormigón de fundaciones* (fin)." if FUND else "")
+           "*Hormigón de fundaciones* (fin)." if FUND else
+           "\n- **Terrazas**: se presentan por sitio. El sitio está *Listo* cuando su acceso y su living están listos "
+           "y *En proceso* cuando alguna de las dos empezó. El fondo de patio aún no tiene fechas en la Gantt.")
     )

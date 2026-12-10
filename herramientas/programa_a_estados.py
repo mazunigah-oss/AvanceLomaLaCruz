@@ -3,7 +3,10 @@ El orden se traduce a sitio comparando celda a celda con la Gantt anterior (que 
 import csv, json, re, sys, collections, datetime as dt
 import openpyxl
 V5, OLD, MUROS, OUTDIR = sys.argv[1:5]
-FECHA_PROG = dt.date(2026, 12, 6)          # fecha del programa: ningún estado real queda después de esta fecha
+FECHA_PROG = dt.date(2026, 12, 6)          # fecha del programa
+# Corte semanal (Fer, 10 dic 2026): lo cargado entre un viernes y el jueves siguiente cuenta para ese viernes,
+# así que ningún estado real queda después del viernes de corte del programa.
+CORTE = FECHA_PROG - dt.timedelta(days=(FECHA_PROG.weekday() - 4) % 7)
 new = openpyxl.load_workbook(V5, data_only=True).worksheets[0]
 old = openpyxl.load_workbook(OLD, data_only=True).worksheets[0]
 num = lambda v: [int(x) for x in re.findall(r"\d+", str(v))]
@@ -45,9 +48,9 @@ for fr, (a, b) in FR.items():
         estado = "Listo" if listo else "En proceso" if marc else "No iniciado"
         ev = []
         if marc:
-            ev.append(("En proceso", min(min(x[0] for _, x in marc), FECHA_PROG)))
+            ev.append(("En proceso", min(min(x[0] for _, x in marc), CORTE)))
         if listo:
-            ev.append(("Listo", min(max(x[1] for x in F[b][s] if x[2] == 100), FECHA_PROG)))
+            ev.append(("Listo", min(max(x[1] for x in F[b][s] if x[2] == 100), CORTE)))
         d[s] = dict(inicio=ini, fin=fin, estado=estado, eventos=ev)
     res[fr] = d
 # 2) archivos

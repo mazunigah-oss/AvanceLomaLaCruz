@@ -39,8 +39,10 @@ y permite actualizar el estado desde una tabla por sitio. Los datos se guardan e
    Para que sea público sin iniciar sesión, en Settings > Sharing deja la app como pública.
 
 ## Cómo se compara
-- **Según Gantt**: a la fecha elegida, una terraza está *No iniciado* antes del inicio, *En proceso* entre inicio y fin, *Listo* desde el fin.
-- **Real**: último estado cargado con fecha igual o anterior a la elegida (la hoja `estados` guarda el historial completo).
+- **Corte semanal**: el avance se mira al viernes de cada semana. Lo cargado entre un viernes y el jueves siguiente se guarda con la fecha de ese viernes (por ejemplo, lo cargado del 6 al 11 de noviembre de 2026 queda en el corte del viernes 6 de noviembre). La página abre en el corte de la semana actual y deja elegir otros viernes.
+- **Terrazas por sitio**: el estado de terrazas se presenta por sitio. El sitio está *Listo* cuando su acceso y su living están listos, *En proceso* si alguna empezó. La Gantt del sitio va del primer inicio al último fin de esas dos terrazas. Al cargar un sitio se guarda el mismo estado para acceso y living en la hoja `estados`.
+- **Según Gantt**: al viernes elegido, un sitio (o tramo de muro, o fundación) está *No iniciado* antes del inicio, *En proceso* entre inicio y fin, *Listo* desde el fin.
+- **Real**: último estado cargado con fecha de corte igual o anterior a la elegida (las hojas de estados guardan el historial completo).
 - **Diferencias**: Coincide, Atrasado (real detrás del plan), Adelantado, No iniciado.
 
 ## Probar en tu computador
@@ -63,4 +65,4 @@ Sin el archivo `.streamlit/secrets.toml` corre en modo prueba (guarda en `data/e
 ## Programa por orden constructivo (V5)
 - Desde el programa V5 (6 dic 2026) la Gantt viene numerada por **orden constructivo**, no por sitio. La equivalencia está en `data/orden_constructivo.csv` (47 casas; el sitio 4 es la casa piloto y no está en el programa).
 - Colores del programa: verde y azul = 100 % (Listo); amarillo y naranjo = 50 % (En proceso).
-- `herramientas/programa_a_estados.py` lee el programa y arma la Gantt y los estados por sitio: terrazas filas 12→23, muros zona casa 26→41, fundaciones 52→62. Fechas: En proceso desde la primera semana marcada y Listo en la semana marcada de la fila final (nunca después de la fecha del programa).
+- `herramientas/programa_a_estados.py` lee el programa y arma la Gantt y los estados por sitio: terrazas filas 12→23, muros zona casa 26→41, fundaciones 52→62. Fechas: En proceso desde la primera semana marcada y Listo en la semana marcada de la fila final (nunca después del viernes de corte del programa: el V5 del 6 dic 2026 queda en el corte del viernes 4 dic).
