@@ -51,6 +51,6 @@ streamlit run app.py
 Sin el archivo `.streamlit/secrets.toml` corre en modo prueba (guarda en `data/estados_local.csv`).
 
 ## Muros de contención
-- Plano: `data/muros.json` (tramos de cada muro, sacados del DXF de DashboardMuros y ajustados al plano de sitios).
+- Plano: `data/muros.json` = el plano de muros de DashboardMuros (deslindes, límite y los tramos de cada muro, zona casa y fondo de patio) tal cual, solo girado y escalado para quedar orientado como el plano de terrazas. Se genera con `herramientas/muros_desde_github.py` (necesita ezdxf).
 - Gantt: `data/gantt_muros.csv` (filas 26 Excavación a 41 Relleno de la carta Gantt, solo zona casa). Si la planilla tiene una hoja `gantt_muros` (tramo, sitio, inicio, fin), se usa esa.
 - Estados: hoja `estados_muros` (tramo, estado, fecha, registrado, usuario), la crea la app sola al primer uso.

@@ -51,7 +51,7 @@ def leer_plano():
 
 @st.cache_data
 def leer_muros() -> list[dict]:
-    """Tramos de muro (divisiones de cada muro del plano de muros), ya ajustados al plano de sitios."""
+    """Tramos de muro (divisiones de cada muro), tal como vienen en el DXF de DashboardMuros."""
     return json.loads((Path(__file__).parent / "data" / "muros.json").read_text(encoding="utf-8"))["tramos"]
 
 
@@ -144,23 +144,34 @@ def _formato(fig: go.Figure, alto: int) -> go.Figure:
     return fig
 
 
+@st.cache_data
+def leer_base_muros() -> dict:
+    return json.loads((Path(__file__).parent / "data" / "muros.json").read_text(encoding="utf-8"))["base"]
+
+
+def _lineas(lista):
+    xs, ys = [], []
+    for linea in lista:
+        xs += [p[0] for p in linea] + [None]
+        ys += [p[1] for p in linea] + [None]
+    return xs, ys
+
+
 def mapa_muros(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
+    """Plano de muros de DashboardMuros (deslindes, límite y muros), orientado como el plano de terrazas."""
     by = {r.tramo: r for r in df.itertuples()}
+    base = leer_base_muros()
     fig = go.Figure()
-    for f in leer_plano():  # terrazas de fondo, en gris muy claro
-        if f["elemento"] != "sitio":
-            fig.add_trace(go.Scatter(x=f["x"], y=f["y"], fill="toself", mode="lines", fillcolor="#F6F7F8",
-                                     line=dict(color="#E3E5E8", width=0.6), hoverinfo="skip", showlegend=False))
-    _sitios(fig, "#B5BAC0")
+    for capa, color, ancho in (("limite", "#D9A7D9", 0.8), ("edificios", "#A9B4E8", 0.8), ("deslindes", "#5A5F66", 0.8)):
+        xs, ys = _lineas(base[capa])
+        fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=color, width=ancho),
+                                 hoverinfo="skip", showlegend=False))
     for t in leer_muros():
         if not t["partes"]:
             continue
         r = by[t["id"]]
         valor = getattr(r, columna)
-        xs, ys = [], []
-        for parte in t["partes"]:
-            xs += [p[0] for p in parte] + [None]
-            ys += [p[1] for p in parte] + [None]
+        xs, ys = _lineas(t["partes"])
         zona = "zona casa" if t["zona"] == "casa" else "zona patio"
         hover = (f"<b>Muro {t['muro']} · {zona}</b><br>Sitio {t['sitio']}"
                  + (f"<br>Gantt: {fecha_txt(r.inicio)} → {fecha_txt(r.fin)}" if r.plan != "Sin Gantt" else "<br>Sin fechas en la Gantt")
@@ -172,8 +183,13 @@ def mapa_muros(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
         fig.add_trace(go.Scatter(
             x=xs, y=ys, mode="lines", hoverinfo="text", text=hover, showlegend=False,
             line=dict(color="#9AA0A6" if sin else COLOR.get(valor, "#9AA0A6"), width=2 if sin else 5,
-                      dash="dot" if sin else "solid"),
+                      dash="dot" if sin else "dash" if t["zona"] == "patio" else "solid"),
         ))
+    fig.add_trace(go.Scatter(
+        x=[b["x"] for b in base["sitios"]], y=[b["y"] for b in base["sitios"]], mode="text",
+        text=[str(b["sitio"]) for b in base["sitios"]], textfont=dict(size=11, color="#111"),
+        hovertext=[f"Sitio {b['sitio']} · Casa {b['tipo']}" for b in base["sitios"]], hoverinfo="text", showlegend=False,
+    ))
     return _formato(fig, alto)
 
 
@@ -361,6 +377,8 @@ if vista == "Real vs Gantt":
     with c:
         st.write("")
         simbologia(["Listo", "En proceso", "No iniciado"])
+        if MUROS:
+            st.caption("Línea continua: zona casa. Línea segmentada: fondo de patio. Punteado gris: sin fechas en la Gantt.")
     _, mid, _ = st.columns([2, 1, 2])
     mid.button("Comparar", type="primary", width="stretch",
                on_click=lambda: ss.update(vista="Diferencias"))
@@ -373,6 +391,8 @@ elif vista == "Diferencias":
     with c:
         st.write("")
         simbologia(["Coincide", "Atrasado", "Adelantado", "No iniciado"], cnt)
+        if MUROS:
+            st.caption("Línea continua: zona casa. Línea segmentada: fondo de patio. Punteado gris: sin fechas en la Gantt.")
 
 elif MUROS:
     st.markdown(f"#### Estado Muros por sitio · {fecha_txt(corte)}")
