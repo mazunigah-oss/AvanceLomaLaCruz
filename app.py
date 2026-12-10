@@ -182,10 +182,9 @@ def mapa_muros(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
         sin = valor == "Sin Gantt"
         fig.add_trace(go.Scatter(
             x=xs, y=ys, mode="lines", hoverinfo="text", text=hover, showlegend=False,
-            # mismo trazo en todos los planos: continuo zona casa, segmentado fondo de patio;
+            # mismo trazo continuo en todos los planos (zona casa y fondo de patio);
             # sin fechas en la Gantt se pinta gris como "No iniciado" (el detalle queda en el cuadro al pasar el mouse)
-            line=dict(color=COLOR["No iniciado"] if sin else COLOR.get(valor, "#9AA0A6"), width=3,
-                      dash="6px,6px" if t["zona"] == "patio" else "solid"),
+            line=dict(color=COLOR["No iniciado"] if sin else COLOR.get(valor, "#9AA0A6"), width=3),
         ))
     fig.add_trace(go.Scatter(
         x=[b["x"] for b in base["sitios"]], y=[b["y"] for b in base["sitios"]], mode="text",
@@ -380,7 +379,7 @@ if vista == "Real vs Gantt":
         st.write("")
         simbologia(["Listo", "En proceso", "No iniciado"])
         if MUROS:
-            st.caption("Línea continua: zona casa. Línea segmentada: fondo de patio (aún sin fechas en la Gantt, por eso sale gris en el plano según Gantt).")
+            st.caption("El fondo de patio aún no tiene fechas en la Gantt, por eso sale gris en el plano según Gantt.")
     _, mid, _ = st.columns([2, 1, 2])
     mid.button("Comparar", type="primary", width="stretch",
                on_click=lambda: ss.update(vista="Diferencias"))
@@ -394,7 +393,7 @@ elif vista == "Diferencias":
         st.write("")
         simbologia(["Coincide", "Atrasado", "Adelantado", "No iniciado"], cnt)
         if MUROS:
-            st.caption("Línea continua: zona casa. Línea segmentada: fondo de patio (aún sin fechas en la Gantt, por eso sale gris en el plano según Gantt).")
+            st.caption("El fondo de patio aún no tiene fechas en la Gantt, por eso sale gris en el plano según Gantt.")
 
 elif MUROS:
     st.markdown(f"#### Estado Muros por sitio · {fecha_txt(corte)}")

@@ -41,6 +41,26 @@ for e in m:
 CORRECCIONES = {("32-33/C", 4): "31-32/C", ("03-04/C", 2): "04-05/C"}
 for (k, i), dest in sorted(CORRECCIONES.items(), key=lambda x: -x[0][1]):
     tramos[dest]['partes'].append(tramos[k]['partes'].pop(i))
+# Cerrar los cortes chicos que dejó la vectorización entre trozos de un mismo muro
+# (p. ej. donde cambia de zona casa a fondo de patio): ambas puntas se alargan hasta el punto medio.
+GAP = 35
+por_muro = {}
+for t in tramos.values():
+    for q in t['partes']:
+        por_muro.setdefault(t['muro'], []).append(q)
+for qs in por_muro.values():
+    puntas = [(qi, end) for qi in range(len(qs)) for end in (0, -1)]
+    for a in range(len(puntas)):
+        for b in range(a + 1, len(puntas)):
+            (qa, ea), (qb, eb) = puntas[a], puntas[b]
+            if qa == qb: continue
+            pa, pb = qs[qa][ea], qs[qb][eb]
+            dist = ((pa[0] - pb[0]) ** 2 + (pa[1] - pb[1]) ** 2) ** 0.5
+            if 0.5 < dist < GAP:
+                mid = [round((pa[0] + pb[0]) / 2, 1), round((pa[1] + pb[1]) / 2, 1)]
+                for qi, e in ((qa, ea), (qb, eb)):
+                    if e == 0: qs[qi].insert(0, mid)
+                    else: qs[qi].append(mid)
 # fuera trazos sueltos de la vectorización (lejos de todo lo demás)
 from shapely.geometry import LineString
 _todas = [(k, i, LineString(q)) for k in ('deslindes', 'limite', 'edificios') for i, q in enumerate(base[k])] + \
