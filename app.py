@@ -13,9 +13,6 @@ import streamlit as st
 import storage
 
 st.set_page_config(page_title="Loma La Cruz · Avance de obra", page_icon="🏗️", layout="wide")
-# líneas de los planos con puntas y uniones redondeadas (los muros se ven como trazos suaves)
-st.markdown("<style>.js-plotly-plot .scatterlayer path.js-line{stroke-linecap:round;stroke-linejoin:round}</style>",
-            unsafe_allow_html=True)
 
 TERRAZAS = ["acceso", "living", "fondo_patio"]
 NOMBRE = {"acceso": "Acceso", "living": "Living", "fondo_patio": "Fondo de patio"}
@@ -186,7 +183,7 @@ def mapa_muros(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
         fig.add_trace(go.Scatter(
             x=xs, y=ys, mode="lines", hoverinfo="text", text=hover, showlegend=False,
             line=dict(color="#A7ADB4" if sin else COLOR.get(valor, "#9AA0A6"), width=2 if sin else 3,
-                      dash="0.1px,5px" if sin else "6px,6px" if t["zona"] == "patio" else "solid"),
+                      dash="2px,4px" if sin else "6px,6px" if t["zona"] == "patio" else "solid"),
         ))
     fig.add_trace(go.Scatter(
         x=[b["x"] for b in base["sitios"]], y=[b["y"] for b in base["sitios"]], mode="text",
