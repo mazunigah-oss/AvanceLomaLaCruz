@@ -1,3 +1,4 @@
 .streamlit/secrets.toml
 data/estados_local.csv
+data/estados_muros_local.csv
 __pycache__/

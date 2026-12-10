@@ -132,3 +132,61 @@ def guardar_estados(cambios: list[dict], usuario: str = "") -> None:
         nuevo = pd.DataFrame(filas, columns=ESTADO_COLS)
         nuevo.to_csv(local, mode="a", header=not local.exists(), index=False)
     leer_estados.clear()
+
+
+# ---------- muros de contención ----------
+# Hojas: gantt_muros (tramo, sitio, inicio, fin) opcional; estados_muros (tramo, estado, fecha, registrado, usuario)
+GANTT_MUROS_COLS = ["tramo", "sitio", "inicio", "fin"]
+ESTADO_MUROS_COLS = ["tramo", "estado", "fecha", "registrado", "usuario"]
+
+
+def _limpiar_muros(df: pd.DataFrame, columnas: list[str]) -> pd.DataFrame:
+    for c in columnas:
+        if c not in df.columns:
+            df[c] = ""
+    df = df[columnas].copy()
+    df["tramo"] = df["tramo"].astype(str).str.strip().str.upper()
+    df = df[df["tramo"] != ""]
+    for c in ("inicio", "fin", "fecha"):
+        if c in df.columns:
+            df[c] = df[c].map(_fecha)
+    return df
+
+
+@st.cache_data(ttl=60, show_spinner="Cargando datos…")
+def leer_gantt_muros() -> pd.DataFrame:
+    df = pd.DataFrame()
+    if modo_sheets():
+        libro = _libro()
+        if any(w.title.strip().lower() == "gantt_muros" for w in libro.worksheets()):
+            df = _registros(_hoja("gantt_muros", GANTT_MUROS_COLS))
+            if not df.empty:
+                df = _limpiar_muros(df, GANTT_MUROS_COLS).dropna(subset=["inicio", "fin"])
+    if df.empty:  # sin hoja gantt_muros: usa la Gantt incluida en la app (filas 26 a 41 de la carta Gantt)
+        df = _limpiar_muros(pd.read_csv(DATA / "gantt_muros.csv"), GANTT_MUROS_COLS)
+    return df[["tramo", "inicio", "fin"]]
+
+
+@st.cache_data(ttl=60, show_spinner="Cargando datos…")
+def leer_estados_muros() -> pd.DataFrame:
+    if modo_sheets():
+        df = _registros(_hoja("estados_muros", ESTADO_MUROS_COLS))
+    else:
+        local = DATA / "estados_muros_local.csv"
+        df = pd.read_csv(local) if local.exists() else pd.DataFrame(columns=ESTADO_MUROS_COLS)
+    if df.empty:
+        return pd.DataFrame(columns=ESTADO_MUROS_COLS)
+    return _limpiar_muros(df, ESTADO_MUROS_COLS)
+
+
+def guardar_estados_muros(cambios: list[dict], usuario: str = "") -> None:
+    """cambios: [{tramo, estado, fecha(date)}]"""
+    ahora = datetime.now(TZ).strftime("%Y-%m-%d %H:%M")
+    filas = [[c["tramo"], c["estado"], c["fecha"].isoformat(), ahora, usuario] for c in cambios]
+    if modo_sheets():
+        _hoja("estados_muros", ESTADO_MUROS_COLS).append_rows(filas, value_input_option="RAW")
+    else:
+        local = DATA / "estados_muros_local.csv"
+        nuevo = pd.DataFrame(filas, columns=ESTADO_MUROS_COLS)
+        nuevo.to_csv(local, mode="a", header=not local.exists(), index=False)
+    leer_estados_muros.clear()
