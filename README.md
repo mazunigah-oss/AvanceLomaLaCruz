@@ -59,3 +59,8 @@ Sin el archivo `.streamlit/secrets.toml` corre en modo prueba (guarda en `data/e
 - Plano: `data/casas.json` = planta de cada casa (capas CASA_01…CASA_48 de LLC_Plano_dashboard_simple.dxf), dibujada sobre el plano de terrazas.
 - Gantt: `data/gantt_fundaciones.csv` (fila 52 Excavación fundaciones con miniexcavadora a fila 62 Hormigón de fundaciones). Se regenera con `python herramientas/fundaciones_desde_dxf.py <plano.dxf> <GANTT.xlsx> [fila_inicio] [fila_fin]`. Si la planilla tiene una hoja `gantt_fundaciones` (sitio, inicio, fin), se usa esa.
 - Estados: hoja `estados_fundaciones` (sitio, estado, fecha, registrado, usuario), la crea la app sola al primer uso.
+
+## Programa por orden constructivo (V5)
+- Desde el programa V5 (6 dic 2026) la Gantt viene numerada por **orden constructivo**, no por sitio. La equivalencia está en `data/orden_constructivo.csv` (47 casas; el sitio 4 es la casa piloto y no está en el programa).
+- Colores del programa: verde y azul = 100 % (Listo); amarillo y naranjo = 50 % (En proceso).
+- `herramientas/programa_a_estados.py` lee el programa y arma la Gantt y los estados por sitio: terrazas filas 12→23, muros zona casa 26→41, fundaciones 52→62. Fechas: En proceso desde la primera semana marcada y Listo en la semana marcada de la fila final (nunca después de la fecha del programa).
