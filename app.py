@@ -177,20 +177,18 @@ def _poligono(fig: go.Figure, x, y, relleno: str, borde: str, ancho: float, text
                              hoveron="fills", hoverinfo="text", text=texto, showlegend=False))
 
 
-def plano(sitio=None, casa=None, muros=None, alto: int = 470) -> go.Figure:
-    """sitio(f) y casa(c) devuelven (color, texto) para pintar esa capa; muros es una lista de (partes, color, texto)."""
+def plano(terraza=None, casa=None, muros=None, alto: int = 470) -> go.Figure:
+    """terraza(f) y casa(c) devuelven (color, texto) para pintar esa capa; muros es una lista de (partes, color, texto)."""
     ctx, feats = leer_contexto(), leer_plano()
     tipos = {f["sitio"]: f["tipo"] for f in feats if f["elemento"] == "sitio"}
     fig = go.Figure()
-    terrazas = [list(zip(f["x"], f["y"])) for f in feats if f["elemento"] != "sitio"]
-    if sitio:   # el sitio completo pintado según su estado; las terrazas quedan marcadas con líneas blancas
-        for f in feats:
-            if f["elemento"] == "sitio":
-                color, texto = sitio(f)
-                _poligono(fig, f["x"], f["y"], color, color, 0.5, texto)
-        _trazo(fig, terrazas, "white", 0.8)
+    terrazas = [f for f in feats if f["elemento"] != "sitio"]
+    if terraza:
+        for f in terrazas:
+            color, texto = terraza(f)
+            _poligono(fig, f["x"], f["y"], color, "white", 0.8, texto)
     else:
-        _trazo(fig, terrazas, "white", 0.8, FONDO)
+        _trazo(fig, [list(zip(f["x"], f["y"])) for f in terrazas], "white", 0.8, FONDO)
     _trazo(fig, ctx["contexto"], "#B8BDC4", 0.8)
     _trazo(fig, [e["puntos"] for e in ctx["edificios"]], "#8C93A0", 0.8, "#E4E7EC")
     if casa:
@@ -227,17 +225,20 @@ def _detalle(r, columna: str) -> str:
 
 
 def mapa_terrazas(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
-    """Estado de terrazas presentado por sitio (acceso y living juntos)."""
+    """Estado de terrazas presentado por sitio: acceso y living llevan el color del sitio; el fondo de patio,
+    que aún no tiene fechas en la Gantt, queda en blanco."""
     by = {r.sitio: r for r in df.itertuples()}
 
-    def sitio(f):
+    def terraza(f):
         r = by.get(f["sitio"])
-        titulo = f"<b>Sitio {f['sitio']} · terrazas</b><br>Casa {f['tipo']}"
+        if f["elemento"] == "fondo_patio":
+            return COLOR["Sin Gantt"], f"<b>Sitio {f['sitio']} · fondo de patio</b><br>Aún sin fechas en la Gantt"
+        titulo = f"<b>Sitio {f['sitio']} · acceso y living</b><br>Casa {f['tipo']}"
         if r is None:
             return COLOR["Sin Gantt"], titulo
         return COLOR.get(getattr(r, columna), "#EEEEEE"), titulo + _detalle(r, columna)
 
-    return plano(sitio=sitio, alto=alto)
+    return plano(terraza=terraza, alto=alto)
 
 
 def mapa_muros(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
@@ -479,6 +480,9 @@ if vista == "Real vs Gantt":
         simbologia(["Listo", "En proceso", "No iniciado"])
         if MUROS:
             st.caption("El fondo de patio aún no tiene fechas en la Gantt, por eso sale gris en el plano según Gantt.")
+        elif not FUND:
+            st.caption("El color de cada sitio va en su acceso y su living. El fondo de patio aún no tiene fechas "
+                       "en la Gantt, por eso se ve en blanco.")
     _, mid, _ = st.columns([2, 1, 2])
     mid.button("Comparar", type="primary", width="stretch",
                on_click=lambda: ss.update(vista="Diferencias"))
@@ -493,6 +497,9 @@ elif vista == "Diferencias":
         simbologia(["Coincide", "Atrasado", "Adelantado", "No iniciado"], cnt)
         if MUROS:
             st.caption("El fondo de patio aún no tiene fechas en la Gantt, por eso sale gris en el plano según Gantt.")
+        elif not FUND:
+            st.caption("El color de cada sitio va en su acceso y su living. El fondo de patio aún no tiene fechas "
+                       "en la Gantt, por eso se ve en blanco.")
 
 elif not MUROS:
     st.markdown(f"#### Estado {TITULO} por sitio · viernes {fecha_txt(corte)}")
@@ -539,5 +546,5 @@ with st.expander("Cómo se compara con la carta Gantt"):
            "\n- **Fundaciones**: la Gantt va de *Excavación fundaciones con miniexcavadora* (inicio) a "
            "*Hormigón de fundaciones* (fin)." if FUND else
            "\n- **Terrazas**: se presentan por sitio. El sitio está *Listo* cuando su acceso y su living están listos "
-           "y *En proceso* cuando alguna de las dos empezó. El fondo de patio aún no tiene fechas en la Gantt.")
+           "y *En proceso* cuando alguna de las dos empezó. El fondo de patio aún no tiene fechas en la Gantt y se ve en blanco.")
     )

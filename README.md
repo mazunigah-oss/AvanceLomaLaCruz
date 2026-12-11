@@ -40,7 +40,7 @@ y permite actualizar el estado desde una tabla por sitio. Los datos se guardan e
 
 ## Cómo se compara
 - **Corte semanal**: el avance se mira al viernes de cada semana. Lo cargado entre un viernes y el jueves siguiente se guarda con la fecha de ese viernes (por ejemplo, lo cargado del 6 al 11 de noviembre de 2026 queda en el corte del viernes 6 de noviembre). La página abre en el corte de la semana actual y deja elegir otros viernes.
-- **Terrazas por sitio**: el estado de terrazas se presenta por sitio. El sitio está *Listo* cuando su acceso y su living están listos, *En proceso* si alguna empezó. La Gantt del sitio va del primer inicio al último fin de esas dos terrazas. Al cargar un sitio se guarda el mismo estado para acceso y living en la hoja `estados`.
+- **Terrazas por sitio**: el estado de terrazas se presenta por sitio. El sitio está *Listo* cuando su acceso y su living están listos, *En proceso* si alguna empezó. La Gantt del sitio va del primer inicio al último fin de esas dos terrazas. Al cargar un sitio se guarda el mismo estado para acceso y living en la hoja `estados`. En el plano el color del sitio va en acceso y living; el fondo de patio (sin fechas aún) se ve en blanco.
 - **Según Gantt**: al viernes elegido, un sitio (o tramo de muro, o fundación) está *No iniciado* antes del inicio, *En proceso* entre inicio y fin, *Listo* desde el fin.
 - **Real**: último estado cargado con fecha de corte igual o anterior a la elegida (las hojas de estados guardan el historial completo).
 - **Diferencias**: Coincide, Atrasado (real detrás del plan), Adelantado, No iniciado.
