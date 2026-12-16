@@ -447,7 +447,8 @@ elif ALC:
         st.info("Alcantarillado: aún no está cargado el programa (carta Gantt), por eso el plano según Gantt sale gris "
                 "y no hay comparación. El estado real corresponde al protocolo de rellenos controlados de cada tramo.")
     elif len(sin_gantt):
-        st.info("Alcantarillado: tramos sin fechas en la Gantt: " + ", ".join(sin_gantt["nombre"]) + ".")
+        st.info(f"Alcantarillado: {len(sin_gantt)} tramos no aparecen en el programa (salen grises en el plano según "
+                "Gantt y no cuentan en la comparación): " + ", ".join(sin_gantt["tramo"]) + ".")
 elif len(sin_gantt):
     st.info("Sin fechas en la carta Gantt (no cuentan en la comparación): sitio "
             + ", ".join(map(str, sorted(sin_gantt["sitio"]))) + ".")
@@ -579,7 +580,7 @@ elif vista == "Diferencias":
         st.write("")
         simbologia(["Coincide", "Atrasado", "Adelantado", "No iniciado"], cnt)
         if ALC:
-            st.caption("Sin programa cargado, todos los tramos salen grises en esta vista.")
+            st.caption("Los tramos que no están en el programa salen grises en esta vista.")
         elif MUROS:
             st.caption("El fondo de patio aún no tiene fechas en la Gantt, por eso sale gris en el plano según Gantt.")
         elif not FUND:
@@ -645,7 +646,8 @@ with st.expander("Cómo se compara con la carta Gantt"):
         + ("\n- **Muros**: la Gantt de muros va de *Excavación* (inicio) a *Relleno* (fin) y solo tiene fechas para "
            "los muros de zona casa." if MUROS else
            "\n- **Alcantarillado**: cada tramo de cañería entre dos cámaras (plano Urb_ALC_rev15). El estado real sale "
-           "del protocolo de rellenos controlados (terminado = *Listo*). Aún falta cargar el programa." if ALC else
+           "del protocolo de rellenos controlados (terminado = *Listo*). El programa asigna una semana a cada tramo: "
+           "inicio el lunes y fin el viernes de esa semana." if ALC else
            "\n- **Fundaciones**: la Gantt va de *Excavación fundaciones con miniexcavadora* (inicio) a "
            "*Hormigón de fundaciones* (fin)." if FUND else
            "\n- **Terrazas**: se presentan por sitio. El sitio está *Listo* cuando su acceso y su living están listos "
