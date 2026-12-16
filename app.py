@@ -328,6 +328,110 @@ def simbologia(items: list[str], conteo: dict | None = None):
     st.markdown(html + "</div>", unsafe_allow_html=True)
 
 
+# ---------- hoja Información de obra ----------
+# Situación de la obra para tomar decisiones. Primer contenido: plano "Sitios y orden de construcción"
+# (Loma_La_Cruz_Norte_Vectorial_v3.pdf) dibujado sobre el plano base de la app: tramos 1, 2 y 3, límite de la
+# primera etapa y orden de construcción con la casa piloto. Es un documento aparte de los frentes (no usa la
+# Gantt ni los estados). Las fechas por tramo se agregarán más adelante.
+TRAMO_COLOR = {1: "#C6F51A", 2: "#FF57B0", 3: "#00C8F0"}
+TRAMO_FONDO = {1: "rgba(198,245,26,0.75)", 2: "rgba(255,87,176,0.10)", 3: "rgba(0,200,240,0.10)"}
+AZUL_ORDEN = "#173579"
+
+
+def leer_informacion_obra() -> dict:
+    return _json("informacion_obra.json")
+
+
+def _m2(v: float) -> str:
+    return f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def mapa_informacion_obra(alto: int = 680) -> go.Figure:
+    info = leer_informacion_obra()
+
+    def extra(fig: go.Figure):
+        for t in info["tramos"]:
+            n = int(t["tramo"])
+            for pol in t["poligonos"]:
+                fig.add_trace(go.Scatter(
+                    x=[p[0] for p in pol], y=[p[1] for p in pol], mode="lines", fill="toself",
+                    fillcolor=TRAMO_FONDO[n], line=dict(color=TRAMO_COLOR[n], width=1.2),
+                    fillpattern=None if n == 1 else dict(shape="/", fgcolor=TRAMO_COLOR[n], size=9, solidity=0.35),
+                    hoveron="fills", hoverinfo="text", text=f"<b>{t['nombre']}</b><br>Fechas por asignar", showlegend=False))
+        xs, ys = _lineas(info["limite_primera_etapa"])
+        fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=AZUL_ORDEN, width=3, dash="dash"),
+                                 hoverinfo="text", text="Límite de la primera etapa", showlegend=False))
+        for t in info["tramos"]:
+            for x, y in t["etiquetas"]:
+                fig.add_annotation(x=x, y=y, text=f"<b>{t['nombre']}</b>", showarrow=False, font=dict(size=11, color="#1F2328"),
+                                   bgcolor=TRAMO_COLOR[int(t["tramo"])], borderpad=3, opacity=0.95)
+        con = [s for s in info["sitios"] if s["orden"] is not None]
+        fig.add_trace(go.Scatter(
+            x=[s["x"] for s in con], y=[s["y"] for s in con], mode="markers+text", text=[str(s["orden"]) for s in con],
+            textfont=dict(size=11, color=AZUL_ORDEN, family="Arial Black"),
+            marker=dict(size=22, color="white", line=dict(color=AZUL_ORDEN, width=2)),
+            hovertext=[(f"<b>Casa piloto · Sitio {s['sitio']}</b>" if s["orden"] == "P" else
+                        f"<b>Orden {s['orden']} · Sitio {s['sitio']}</b>")
+                       + f"<br>Casa {s['codigo']} · {_m2(s['superficie'])} m²"
+                       + (f"<br>{s['referencia']}" if s["referencia"] and s["orden"] != "P" else "") for s in con],
+            hoverinfo="text", showlegend=False))
+
+    return plano(alto=alto, extra=extra)
+
+
+def pagina_informacion_obra():
+    info = leer_informacion_obra()
+    sitios = pd.DataFrame(info["sitios"])
+    con_orden = sitios[sitios["orden"].map(lambda o: isinstance(o, int))].sort_values("orden")
+    piloto = sitios[sitios["orden"] == "P"]
+    st.subheader("Información de obra")
+    st.caption("Situación actual de la obra para tomar decisiones. Plano de sitios y orden de construcción, con los "
+               "tramos 1, 2 y 3 y el límite de la primera etapa. Próximamente se asignarán fechas a cada tramo para "
+               "ver qué tramos deberían estar listos a cada fecha.")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Sitios", len(sitios))
+    c2.metric("Con orden de construcción", len(con_orden))
+    c3.metric("Casa piloto", f"Sitio {int(piloto['sitio'].iloc[0])}" if len(piloto) else "—")
+    c4.metric("Superficie de sitios", f"{_m2(sitios['superficie'].sum())} m²")
+
+    izq, der = st.columns([2.3, 1], gap="large")
+    with izq:
+        st.plotly_chart(mapa_informacion_obra(), width="stretch",
+                        config={"scrollZoom": True, "displaylogo": False, "modeBarButtonsToRemove": ["select2d", "lasso2d"]})
+    with der:
+        cuadro = lambda c: (f"<span style='display:inline-block;width:30px;height:12px;border-radius:3px;vertical-align:0;"
+                            f"margin-right:8px;background:{c}'></span>")
+        html = ("<div style='padding:12px 14px;border-radius:10px;background:#F2F3F5;color:#1F2328'>"
+                "<b style='font-size:1.1rem'>Simbología</b>")
+        for n in (1, 2, 3):
+            fondo = (TRAMO_COLOR[n] if n == 1 else
+                     f"repeating-linear-gradient(135deg,{TRAMO_COLOR[n]} 0 3px,white 3px 6px)")
+            html += f"<div style='margin-top:8px'>{cuadro(fondo)}Tramo {n}</div>"
+        html += (f"<div style='margin-top:8px'><span style='display:inline-block;width:30px;border-top:3px dashed {AZUL_ORDEN};"
+                 f"vertical-align:4px;margin-right:8px'></span>Límite de la primera etapa</div>"
+                 f"<div style='margin-top:8px'><span style='display:inline-block;width:20px;height:20px;border-radius:50%;"
+                 f"border:2px solid {AZUL_ORDEN};color:{AZUL_ORDEN};font-weight:700;font-size:11px;text-align:center;"
+                 f"line-height:17px;margin-right:8px'>1</span>Orden de construcción</div>"
+                 f"<div style='margin-top:8px'><span style='display:inline-block;width:20px;height:20px;border-radius:50%;border:2px solid {AZUL_ORDEN};"
+                 f"color:{AZUL_ORDEN};font-weight:700;font-size:11px;text-align:center;line-height:17px;margin-right:8px'>"
+                 f"P</span>Casa piloto</div></div>")
+        st.markdown(html, unsafe_allow_html=True)
+        st.write("")
+        st.markdown("**Secuencia de construcción y casa piloto**")
+        tabla = pd.concat([con_orden, piloto])[["orden", "sitio", "codigo", "superficie", "referencia"]]
+        tabla["orden"] = tabla["orden"].astype(str)
+        tabla["superficie"] = tabla["superficie"].map(_m2)
+        tabla.columns = ["Orden", "Sitio", "Código", "Superficie (m²)", "Referencia"]
+        st.dataframe(tabla, hide_index=True, width="stretch", height=35 * (len(tabla) + 1) + 3)
+        sin = sitios[sitios["orden"].isna()][["sitio", "codigo", "superficie"]]
+        sin["superficie"] = sin["superficie"].map(_m2)
+        sin.columns = ["Sitio", "Código", "Superficie (m²)"]
+        with st.expander(f"Sitios sin orden asignado ({len(sin)})"):
+            st.dataframe(sin, hide_index=True, width="stretch", height=35 * (len(sin) + 1) + 3)
+    st.caption("Fuente: Loma La Cruz Norte · Sitios y orden de construcción (plano vectorial v3), llevado al plano "
+               "base de la app. Este documento es aparte de los frentes de avance: no cambia la carta Gantt ni los estados.")
+
+
 # ---------- estado de la sesión ----------
 ss = st.session_state
 ss.setdefault("frente", "terrazas")
@@ -353,8 +457,11 @@ with st.sidebar:
               on_click=ir_a, args=("fundaciones",))
     st.button("Estado Alcantarillado", type="primary" if ss.frente == "alcantarillado" else "secondary",
               width="stretch", on_click=ir_a, args=("alcantarillado",))
+    st.markdown("### Obra")
+    st.button("Información de obra", type="primary" if ss.frente == "info_obra" else "secondary", width="stretch",
+              on_click=ir_a, args=("info_obra",))
     st.write("")
-    if st.button("✏️ Actualizar estado", width="stretch"):
+    if ss.frente != "info_obra" and st.button("✏️ Actualizar estado", width="stretch"):
         ss.editando = True
     if ss.editando and st.button("← Volver a los planos", width="stretch"):
         ss.editando = False
@@ -363,6 +470,12 @@ with st.sidebar:
         st.caption("Datos guardados en Google Sheets.")
     else:
         st.caption("⚠️ Modo prueba: los estados cargados no se guardan de forma permanente.")
+
+# ---------- hoja Información de obra (aparte de los frentes: no lee la Gantt ni los estados) ----------
+if ss.frente == "info_obra":
+    st.markdown("<h1 style='margin-bottom:0'>Loma La Cruz</h1>", unsafe_allow_html=True)
+    pagina_informacion_obra()
+    st.stop()
 
 MUROS = ss.frente == "muros"
 FUND = ss.frente == "fundaciones"
