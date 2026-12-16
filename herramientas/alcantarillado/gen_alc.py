@@ -23,6 +23,10 @@ for t in tr:
     na=nombre.get(a) if a is not None else None; nb=nombre.get(b) if b is not None else None
     ok=lambda n:n and (re.fullmatch(r'\d+B?',n) or n=='22 (colector)')
     pts=[T(p) for p in t['geom']]
+    if {na, nb} == {'43', 'Existente'}:   # descarga de la C.I. 43 a la cámara existente (está en el programa)
+        if na != '43': na, nb, pts = nb, na, pts[::-1]
+        tramos[frozenset((na, nb))] = dict(id='43-EXISTENTE', desde='43', hasta='Existente', largo=t['L'], partes=[pts])
+        continue
     if not(ok(na) and ok(nb)):
         colector.append(pts); continue
     # sentido de escurrimiento: desde la cámara con radier más alto
@@ -30,7 +34,7 @@ for t in tr:
     key=frozenset((na,nb))
     if key in tramos: continue
     tramos[key]=dict(id=f"{na}-{nb}",desde=na,hasta=nb,largo=t['L'],partes=[pts])
-num=lambda n:(int(re.match(r'\d+',n).group()),n)
+num=lambda n:(int(re.match(r'\d+',n).group()),n) if re.match(r'\d',n) else (999,n)
 camaras=[]
 for i,c in enumerate(cams):
     if nombre[i] is None: continue
