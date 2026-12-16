@@ -332,7 +332,8 @@ def simbologia(items: list[str], conteo: dict | None = None):
 # Situación de la obra para tomar decisiones. Primer contenido: plano "Sitios y orden de construcción"
 # (Loma_La_Cruz_Norte_Vectorial_v3.pdf) dibujado sobre el plano base de la app: tramos 1, 2 y 3, límite de la
 # primera etapa y orden de construcción con la casa piloto. Es un documento aparte de los frentes (no usa la
-# Gantt ni los estados). Las fechas por tramo se agregarán más adelante.
+# Gantt ni los estados). Las fechas por tramo se agregarán más adelante. El orden de construcción sigue la tabla
+# orden -> sitio del programa V5 (data/orden_constructivo.csv), no el del PDF (Fer, 16 dic 2026).
 TRAMO_COLOR = {1: "#C6F51A", 2: "#FF57B0", 3: "#00C8F0"}
 TRAMO_FONDO = {1: "rgba(198,245,26,0.75)", 2: "rgba(255,87,176,0.10)", 3: "rgba(0,200,240,0.10)"}
 AZUL_ORDEN = "#173579"
@@ -426,8 +427,9 @@ def pagina_informacion_obra():
         sin = sitios[sitios["orden"].isna()][["sitio", "codigo", "superficie"]]
         sin["superficie"] = sin["superficie"].map(_m2)
         sin.columns = ["Sitio", "Código", "Superficie (m²)"]
-        with st.expander(f"Sitios sin orden asignado ({len(sin)})"):
-            st.dataframe(sin, hide_index=True, width="stretch", height=35 * (len(sin) + 1) + 3)
+        if len(sin):
+            with st.expander(f"Sitios sin orden asignado ({len(sin)})"):
+                st.dataframe(sin, hide_index=True, width="stretch", height=35 * (len(sin) + 1) + 3)
     st.caption("Fuente: Loma La Cruz Norte · Sitios y orden de construcción (plano vectorial v3), llevado al plano "
                "base de la app. Este documento es aparte de los frentes de avance: no cambia la carta Gantt ni los estados.")
 

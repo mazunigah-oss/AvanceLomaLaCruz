@@ -7,12 +7,22 @@ for m in re.finditer(r"SITIO (\d+)\n(\S+)\n([\d.,]+) m²",txt):
 assert len(sit)==48
 orden=[6,5,1,2,30,31,32,33,34,35,36,3,47,48,9,10,11,40,41,42,43,25,44,45,46,39]
 ref={3:"Acceso",4:"Casa piloto"}
+# posición del círculo: la del PDF para los sitios que traen círculo; para el resto, el centro del acceso
+pos={orden[k-1]:raw['ocs'][str(k)] for k in range(1,27)}; pos[4]=raw['ocs']['P']
+from shapely.geometry import Polygon
+for f in json.load(open('/home/user/repo/data/plano.json'))['features']:
+    pr=f['properties']
+    if pr['elemento']=='acceso' and pr['sitio'] not in pos:
+        c=Polygon(f['geometry']['coordinates'][0]).buffer(0).representative_point(); pos[pr['sitio']]=[round(c.x,1),round(c.y,1)]
+# orden que vale (Fer, 16 dic 2026: "sigue la tabla"): data/orden_constructivo.csv (programa V5), no el del PDF
+import csv
+orden_v5={int(r['sitio']):int(r['orden']) for r in csv.DictReader(open('/home/user/repo/data/orden_constructivo.csv'))}
 sitios=[]
 for n in range(1,49):
-    o = orden.index(n)+1 if n in orden else ("P" if n==4 else None)
+    o = "P" if n==4 else orden_v5.get(n)
     d=dict(sitio=n,**sit[n],orden=o,referencia=ref.get(n,""))
     if o is not None:
-        d['x'],d['y']=raw['ocs'][str(o)]
+        d['x'],d['y']=pos[n]
     sitios.append(d)
 nombres={1:"Tramo 1",2:"Tramo 2",3:"Tramo 3"}
 out=dict(
