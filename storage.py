@@ -248,3 +248,60 @@ def guardar_estados_fundaciones(cambios: list[dict], usuario: str = "") -> None:
         nuevo = pd.DataFrame(filas, columns=ESTADO_FUND_COLS)
         nuevo.to_csv(local, mode="a", header=not local.exists(), index=False)
     leer_estados_fundaciones.clear()
+
+
+# ---------- alcantarillado ----------
+# Hojas: gantt_alcantarillado (tramo, inicio, fin) opcional; estados_alcantarillado (tramo, estado, fecha, registrado, usuario).
+# El tramo se nombra por sus cámaras en el sentido del escurrimiento, por ejemplo "52-53" o "45B-41".
+GANTT_ALC_COLS = ["tramo", "inicio", "fin"]
+ESTADO_ALC_COLS = ["tramo", "estado", "fecha", "registrado", "usuario"]
+
+
+def _tramo_alc(v) -> str:
+    """Acepta "52-53", "CI N°52 - CI N°53", "C.I. 52-53", etc."""
+    t = str(v).upper().replace("C.I.", "").replace("CI", "").replace("N°", "").replace("Nº", "").replace(" ", "")
+    return t
+
+
+def _limpiar_alc(df: pd.DataFrame, columnas: list[str]) -> pd.DataFrame:
+    df = _limpiar_muros(df, columnas)
+    df["tramo"] = df["tramo"].map(_tramo_alc)
+    return df
+
+
+@st.cache_data(ttl=60, show_spinner="Cargando datos…")
+def leer_gantt_alcantarillado() -> pd.DataFrame:
+    df = pd.DataFrame()
+    if modo_sheets():
+        if any(w.title.strip().lower() == "gantt_alcantarillado" for w in _libro().worksheets()):
+            df = _registros(_hoja("gantt_alcantarillado", GANTT_ALC_COLS))
+            if not df.empty:
+                df = _limpiar_alc(df, GANTT_ALC_COLS).dropna(subset=["inicio", "fin"])
+    if df.empty:  # aún sin programa: data/gantt_alcantarillado.csv (vacío por ahora)
+        df = _limpiar_alc(pd.read_csv(DATA / "gantt_alcantarillado.csv", dtype=str), GANTT_ALC_COLS)
+    return df
+
+
+@st.cache_data(ttl=60, show_spinner="Cargando datos…")
+def leer_estados_alcantarillado() -> pd.DataFrame:
+    if modo_sheets():
+        df = _registros(_hoja("estados_alcantarillado", ESTADO_ALC_COLS))
+    else:
+        local = DATA / "estados_alcantarillado_local.csv"
+        df = pd.read_csv(local, dtype=str) if local.exists() else pd.DataFrame(columns=ESTADO_ALC_COLS)
+    if df.empty:
+        return pd.DataFrame(columns=ESTADO_ALC_COLS)
+    return _limpiar_alc(df, ESTADO_ALC_COLS)
+
+
+def guardar_estados_alcantarillado(cambios: list[dict], usuario: str = "") -> None:
+    """cambios: [{tramo, estado, fecha(date)}]"""
+    ahora = datetime.now(TZ).strftime("%Y-%m-%d %H:%M")
+    filas = [[c["tramo"], c["estado"], c["fecha"].isoformat(), ahora, usuario] for c in cambios]
+    if modo_sheets():
+        _hoja("estados_alcantarillado", ESTADO_ALC_COLS).append_rows(filas, value_input_option="RAW")
+    else:
+        local = DATA / "estados_alcantarillado_local.csv"
+        nuevo = pd.DataFrame(filas, columns=ESTADO_ALC_COLS)
+        nuevo.to_csv(local, mode="a", header=not local.exists(), index=False)
+    leer_estados_alcantarillado.clear()

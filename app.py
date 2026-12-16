@@ -1,4 +1,4 @@
-"""Loma La Cruz: avance de obra vs carta Gantt (terrazas, muros de contención y fundaciones de casas)."""
+"""Loma La Cruz: avance de obra vs carta Gantt (terrazas, muros de contención, fundaciones de casas y alcantarillado)."""
 from __future__ import annotations
 
 import json
@@ -70,6 +70,18 @@ def leer_muros() -> list[dict]:
 def leer_casas() -> list[dict]:
     """Planta de cada casa (del plano LLC_Plano_dashboard_simple), en el mismo sistema que plano.json."""
     return _json("casas.json")["casas"]
+
+
+def leer_alcantarillado() -> dict:
+    """Red de alcantarillado del plano Urb_ALC_rev15 llevada a este plano (herramientas/alcantarillado/gen_alc.py):
+    tramos entre cámaras, cámaras, colector existente y uniones domiciliarias."""
+    return _json("alcantarillado.json")
+
+
+def base_alcantarillado() -> pd.DataFrame:
+    return pd.DataFrame([{"tramo": storage._tramo_alc(t["id"]), "nombre": f"C.I. {t['desde']} → C.I. {t['hasta']}",
+                          "ci_desde": t["desde"], "ci_hasta": t["hasta"], "largo": t["largo"]}
+                         for t in leer_alcantarillado()["tramos"]])
 
 
 def base_sitios() -> pd.DataFrame:
@@ -177,8 +189,9 @@ def _poligono(fig: go.Figure, x, y, relleno: str, borde: str, ancho: float, text
                              hoveron="fills", hoverinfo="text", text=texto, showlegend=False))
 
 
-def plano(terraza=None, casa=None, muros=None, alto: int = 470) -> go.Figure:
-    """terraza(f) y casa(c) devuelven (color, texto) para pintar esa capa; muros es una lista de (partes, color, texto)."""
+def plano(terraza=None, casa=None, muros=None, alto: int = 470, extra=None, ancho_lineas: float = 3) -> go.Figure:
+    """terraza(f) y casa(c) devuelven (color, texto) para pintar esa capa; muros es una lista de (partes, color, texto)
+    (también se usa para los tramos de alcantarillado); extra(fig) agrega capas encima (cámaras)."""
     ctx, feats = leer_contexto(), leer_plano()
     tipos = {f["sitio"]: f["tipo"] for f in feats if f["elemento"] == "sitio"}
     fig = go.Figure()
@@ -200,8 +213,10 @@ def plano(terraza=None, casa=None, muros=None, alto: int = 470) -> go.Figure:
     _trazo(fig, [list(zip(f["x"], f["y"])) for f in feats if f["elemento"] == "sitio"], BORDE_SITIO, 0.9)
     for partes, color, texto in muros or []:
         xs, ys = _lineas(partes)
-        fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=color, width=3), hoverinfo="text",
+        fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=color, width=ancho_lineas), hoverinfo="text",
                                  text=texto, showlegend=False))
+    if extra:
+        extra(fig)
     eds = ctx["edificios"]
     fig.add_trace(go.Scatter(
         x=[sum(p[0] for p in e["puntos"][:-1]) / (len(e["puntos"]) - 1) for e in eds],
@@ -257,6 +272,34 @@ def mapa_muros(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
     return plano(muros=muros, alto=alto)
 
 
+def mapa_alcantarillado(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
+    """Cada tramo entre cámaras con su color; el colector existente en gris segmentado y las cámaras como puntos."""
+    red = leer_alcantarillado()
+    by = {r.tramo: r for r in df.itertuples()}
+    tramos = []
+    for t in red["tramos"]:
+        r = by[storage._tramo_alc(t["id"])]
+        valor = getattr(r, columna)
+        color = COLOR["No iniciado"] if valor == "Sin Gantt" else COLOR.get(valor, "#9AA0A6")
+        tramos.append((t["partes"], color, f"<b>Tramo C.I. {t['desde']} → C.I. {t['hasta']}</b><br>{t['largo']:.0f} m · PVC D=200 mm"
+                       + _detalle(r, columna)))
+
+    def extra(fig: go.Figure):
+        xs, ys = _lineas(red["colector_existente"])
+        fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color="#8C93A0", width=2, dash="dash"),
+                                 hoverinfo="skip", showlegend=False))
+        cams = red["camaras"]
+        fig.add_trace(go.Scatter(
+            x=[c["x"] for c in cams], y=[c["y"] for c in cams], mode="markers",
+            marker=dict(size=7, color="white", line=dict(color="#1F2328", width=1.2)),
+            hovertext=[f"<b>C.I. {c['ci']}</b>" + (f"<br>Cota tapa {c['cota_tapa']:.2f} · radier {c['cota_radier']:.2f}"
+                                                   if c["cota_tapa"] and c["cota_radier"] else "")
+                       + (f"<br>Altura {c['altura']:.2f} m" if c["altura"] else "") for c in cams],
+            hoverinfo="text", showlegend=False))
+
+    return plano(muros=tramos, alto=alto, extra=extra, ancho_lineas=4)
+
+
 def mapa_fundaciones(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
     by = {r.sitio: r for r in df.itertuples()}
 
@@ -308,6 +351,8 @@ with st.sidebar:
               on_click=ir_a, args=("muros",))
     st.button("Estado Fundaciones", type="primary" if ss.frente == "fundaciones" else "secondary", width="stretch",
               on_click=ir_a, args=("fundaciones",))
+    st.button("Estado Alcantarillado", type="primary" if ss.frente == "alcantarillado" else "secondary",
+              width="stretch", on_click=ir_a, args=("alcantarillado",))
     st.write("")
     if st.button("✏️ Actualizar estado", width="stretch"):
         ss.editando = True
@@ -321,7 +366,9 @@ with st.sidebar:
 
 MUROS = ss.frente == "muros"
 FUND = ss.frente == "fundaciones"
-TITULO = "Muros" if MUROS else "Fundaciones" if FUND else "Terrazas"
+ALC = ss.frente == "alcantarillado"
+POR_TRAMO = MUROS or ALC   # muros y alcantarillado van por tramo; terrazas y fundaciones por sitio
+TITULO = "Muros" if MUROS else "Fundaciones" if FUND else "Alcantarillado" if ALC else "Terrazas"
 
 # ---------- encabezado ----------
 st.markdown("<h1 style='margin-bottom:0'>Loma La Cruz</h1>", unsafe_allow_html=True)
@@ -333,6 +380,9 @@ try:
     elif FUND:
         gantt = storage.leer_gantt_fundaciones()
         estados = storage.leer_estados_fundaciones()
+    elif ALC:
+        gantt = storage.leer_gantt_alcantarillado()
+        estados = storage.leer_estados_alcantarillado()
     else:
         gantt = gantt_terrazas_por_sitio(storage.leer_gantt())
         estados = estados_terrazas_por_sitio(storage.leer_estados())
@@ -361,6 +411,9 @@ else:
 if MUROS:
     df = estado_a_fecha(base_muros(), gantt, estados, corte, ["tramo"])
     mapa = mapa_muros
+elif ALC:
+    df = estado_a_fecha(base_alcantarillado(), gantt, estados, corte, ["tramo"])
+    mapa = mapa_alcantarillado
 else:
     df = estado_a_fecha(base_sitios(), gantt, estados, corte, ["sitio"])
     mapa = mapa_fundaciones if FUND else mapa_terrazas
@@ -389,19 +442,33 @@ if MUROS:
         avisos.append("no se pudieron ubicar en el plano actual: " + ", ".join(nd) + " (sí aparecen en la tabla)")
     if avisos:
         st.info("Muros: " + "; ".join(avisos) + ".")
+elif ALC:
+    if len(sin_gantt) == len(df):
+        st.info("Alcantarillado: aún no está cargado el programa (carta Gantt), por eso el plano según Gantt sale gris "
+                "y no hay comparación. El estado real corresponde al protocolo de rellenos controlados de cada tramo.")
+    elif len(sin_gantt):
+        st.info("Alcantarillado: tramos sin fechas en la Gantt: " + ", ".join(sin_gantt["nombre"]) + ".")
 elif len(sin_gantt):
     st.info("Sin fechas en la carta Gantt (no cuentan en la comparación): sitio "
             + ", ".join(map(str, sorted(sin_gantt["sitio"]))) + ".")
 
 c1, c2, c3, c4 = st.columns(4)
-elem = "Tramos de muro listos" if MUROS else "Fundaciones listas" if FUND else "Sitios con terrazas listas"
-a_ = "a" if FUND else "o"
-c1.metric(f"{elem} (real)", f"{listo_real} / {n_gantt}", help="Solo los que tienen fechas en la carta Gantt."
-          + ("" if MUROS or FUND else " Un sitio está listo cuando su acceso y su living están listos."))
-c2.metric(f"List{a_}s según Gantt", f"{listo_plan} / {n_gantt}",
-          delta=listo_real - listo_plan, delta_color="normal", help="El número de abajo es la diferencia real menos Gantt.")
-c3.metric(f"Atrasad{a_}s", cnt.get("Atrasado", 0))
-c4.metric(f"Adelantad{a_}s", cnt.get("Adelantado", 0))
+if ALC and n_gantt == 0:   # sin programa todavía: se muestra solo el avance real
+    listo = df["real"] == "Listo"
+    c1.metric("Tramos listos (real)", f"{int(listo.sum())} / {len(df)}",
+              help="Tramos entre cámaras con el protocolo de rellenos controlados terminado.")
+    c2.metric("Metros listos", f"{df.loc[listo, 'largo'].sum():,.0f} / {df['largo'].sum():,.0f} m".replace(",", "."))
+    c3.metric("Tramos en proceso", int((df["real"] == "En proceso").sum()))
+    c4.metric("Según Gantt", "Sin programa")
+else:
+    elem = "Tramos de muro listos" if MUROS else "Tramos listos" if ALC else "Fundaciones listas" if FUND else "Sitios con terrazas listas"
+    a_ = "a" if FUND else "o"
+    c1.metric(f"{elem} (real)", f"{listo_real} / {n_gantt}", help="Solo los que tienen fechas en la carta Gantt."
+              + ("" if MUROS or FUND or ALC else " Un sitio está listo cuando su acceso y su living están listos."))
+    c2.metric(f"List{a_}s según Gantt", f"{listo_plan} / {n_gantt}",
+              delta=listo_real - listo_plan, delta_color="normal", help="El número de abajo es la diferencia real menos Gantt.")
+    c3.metric(f"Atrasad{a_}s", cnt.get("Atrasado", 0))
+    c4.metric(f"Adelantad{a_}s", cnt.get("Adelantado", 0))
 
 # ---------- modo edición ----------
 if ss.editando:
@@ -423,7 +490,19 @@ if ss.editando:
     fecha_cambio = CORTE_ACTUAL
     col_estado = lambda n: st.column_config.SelectboxColumn(n, options=ESTADOS, required=True, width="medium")
     cambios = []
-    if MUROS:
+    if ALC:
+        actual = df[["tramo", "ci_desde", "ci_hasta", "largo", "real"]].reset_index(drop=True)
+        actual.columns = ["Tramo", "Desde C.I.", "Hasta C.I.", "Largo (m)", "Estado"]
+        editado = st.data_editor(
+            actual, hide_index=True, width="stretch", height=min(38 * (len(actual) + 1) + 3, 900), key="editor",
+            disabled=["Tramo", "Desde C.I.", "Hasta C.I.", "Largo (m)"],
+            column_config={"Tramo": None, "Largo (m)": st.column_config.NumberColumn("Largo (m)", format="%.0f"),
+                           "Estado": col_estado("Estado")},
+        )
+        for (_, a), (_, e) in zip(actual.iterrows(), editado.iterrows()):
+            if a["Estado"] != e["Estado"]:
+                cambios.append({"tramo": a["Tramo"], "estado": e["Estado"], "fecha": fecha_cambio})
+    elif MUROS:
         actual = df.sort_values(["sitio", "tramo"])[["sitio", "muro", "zona", "tramo", "real"]].reset_index(drop=True)
         actual["zona"] = actual["zona"].map({"casa": "Casa", "patio": "Patio"})
         actual.columns = ["Sitio", "Muro", "Zona", "Tramo", "Estado"]
@@ -452,10 +531,10 @@ if ss.editando:
                 else:   # terrazas por sitio: el estado se guarda para acceso y living
                     cambios += [{"sitio": int(a["Sitio"]), "terraza": t, "estado": e["Estado"], "fecha": fecha_cambio}
                                 for t in ("acceso", "living")]
-    st.caption(f"**{(len(cambios) // 2) if not (MUROS or FUND) else len(cambios)}** cambios sin guardar.")
+    st.caption(f"**{(len(cambios) // 2) if not (POR_TRAMO or FUND) else len(cambios)}** cambios sin guardar.")
     if st.button("Cargar información", type="primary", disabled=not cambios):
         (storage.guardar_estados_muros if MUROS else storage.guardar_estados_fundaciones if FUND
-         else storage.guardar_estados)(cambios)
+         else storage.guardar_estados_alcantarillado if ALC else storage.guardar_estados)(cambios)
         ss.pop("editor", None)
         ss.guardado = True
         st.rerun()
@@ -465,7 +544,8 @@ if ss.editando:
 
 # ---------- vistas ----------
 vista = st.segmented_control("Vista", ["Real vs Gantt", "Diferencias", "Tabla por sitio"], key="vista",
-                             label_visibility="collapsed")
+                             label_visibility="collapsed",
+                             format_func=lambda v: "Tabla por tramo" if (ALC and v == "Tabla por sitio") else v)
 
 if vista == "Real vs Gantt":
     a, b, c = st.columns([5, 5, 2])
@@ -478,7 +558,10 @@ if vista == "Real vs Gantt":
     with c:
         st.write("")
         simbologia(["Listo", "En proceso", "No iniciado"])
-        if MUROS:
+        if ALC:
+            st.caption("Cada línea es un tramo de cañería entre dos cámaras (círculos). La línea gris segmentada es "
+                       "el colector existente.")
+        elif MUROS:
             st.caption("El fondo de patio aún no tiene fechas en la Gantt, por eso sale gris en el plano según Gantt.")
         elif not FUND:
             st.caption("El color de cada sitio va en su acceso y su living. El fondo de patio aún no tiene fechas "
@@ -495,11 +578,29 @@ elif vista == "Diferencias":
     with c:
         st.write("")
         simbologia(["Coincide", "Atrasado", "Adelantado", "No iniciado"], cnt)
-        if MUROS:
+        if ALC:
+            st.caption("Sin programa cargado, todos los tramos salen grises en esta vista.")
+        elif MUROS:
             st.caption("El fondo de patio aún no tiene fechas en la Gantt, por eso sale gris en el plano según Gantt.")
         elif not FUND:
             st.caption("El color de cada sitio va en su acceso y su living. El fondo de patio aún no tiene fechas "
                        "en la Gantt, por eso se ve en blanco.")
+
+elif ALC:
+    st.markdown(f"#### Estado Alcantarillado por tramo · viernes {fecha_txt(corte)}")
+    tabla = pd.DataFrame({
+        "Tramo": df["nombre"], "Largo (m)": df["largo"].round(0).astype(int), "Real": df["real"],
+        "Real desde": [fecha_txt(d) for d in df["desde"]],
+        "Según Gantt": df["plan"],
+        "Gantt": [f"{fecha_txt(i)} → {fecha_txt(f)}" if not pd.isna(i) else "—" for i, f in zip(df["inicio"], df["fin"])],
+        "Comparación": df["comparacion"],
+    }).reset_index(drop=True)
+    estilo = tabla.style.map(
+        lambda v: f"background-color:{COLOR[v]};color:white" if v in ("Atrasado", "Adelantado") else "",
+        subset=["Comparación"])
+    st.dataframe(estilo, width="stretch", hide_index=True, height=min(38 * (len(tabla) + 1) + 3, 1200))
+    st.caption("Tramos nombrados por sus cámaras en el sentido del escurrimiento. Real = protocolo de rellenos "
+               "controlados.")
 
 elif not MUROS:
     st.markdown(f"#### Estado {TITULO} por sitio · viernes {fecha_txt(corte)}")
@@ -532,7 +633,7 @@ else:
                "al sitio de número menor y usan sus fechas de la Gantt.")
 
 with st.expander("Cómo se compara con la carta Gantt"):
-    el = "un tramo de muro" if MUROS else "la fundación de una casa" if FUND else "un sitio"
+    el = "un tramo de muro" if MUROS else "un tramo de alcantarillado" if ALC else "la fundación de una casa" if FUND else "un sitio"
     st.markdown(
         "- **Corte semanal**: el avance se mira al viernes de cada semana. Lo cargado entre un viernes y el jueves "
         "siguiente queda con la fecha de ese viernes.\n"
@@ -543,6 +644,8 @@ with st.expander("Cómo se compara con la carta Gantt"):
         "*Adelantado* si va delante; *No iniciado* si ninguno ha empezado."
         + ("\n- **Muros**: la Gantt de muros va de *Excavación* (inicio) a *Relleno* (fin) y solo tiene fechas para "
            "los muros de zona casa." if MUROS else
+           "\n- **Alcantarillado**: cada tramo de cañería entre dos cámaras (plano Urb_ALC_rev15). El estado real sale "
+           "del protocolo de rellenos controlados (terminado = *Listo*). Aún falta cargar el programa." if ALC else
            "\n- **Fundaciones**: la Gantt va de *Excavación fundaciones con miniexcavadora* (inicio) a "
            "*Hormigón de fundaciones* (fin)." if FUND else
            "\n- **Terrazas**: se presentan por sitio. El sitio está *Listo* cuando su acceso y su living están listos "
