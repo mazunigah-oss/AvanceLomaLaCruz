@@ -34,6 +34,9 @@ out=dict(
   tramos=[dict(tramo=k,nombre=nombres[int(k)],poligonos=v,etiquetas=[[l['x'],l['y']] for l in raw['lab'] if l['tramo']==int(k)]) for k,v in raw['tramos'].items()],
   limite_primera_etapa=[l for l in raw['limite'] if len(l)>2],
   sitios=sitios)
+# camino alternativo dibujado por Fer en la pizarra (17 dic 2026), ya en coordenadas del plano
+out['camino_alternativo']=dict(desde=None,hasta=None,nota="Camino alternativo presente durante todo el proyecto (dibujo de Fer, 17 dic 2026)",
+    lineas=json.load(open('/home/user/repo/herramientas/informacion_obra/camino_alternativo_px_a_plano.json'))['camino'])
 json.dump(out,open('/home/user/repo/data/informacion_obra.json','w'),ensure_ascii=False,separators=(',',':'))
 
 # ---- faena: urbanizadora por tramo e instalaciones (Fer, 17 dic 2026) ----
@@ -63,5 +66,8 @@ out['instalaciones']=[
   ins("Acceso a la obra","","acceso","Sitio 3",cent[3],None,H),
   ins("Acceso a la obra","","acceso","Sitio 12",cent[12],D,None),
 ]
+# camino alternativo dibujado por Fer en la pizarra (17 dic 2026), ya en coordenadas del plano
+out['camino_alternativo']=dict(desde=None,hasta=None,nota="Camino alternativo presente durante todo el proyecto (dibujo de Fer, 17 dic 2026)",
+    lineas=json.load(open('/home/user/repo/herramientas/informacion_obra/camino_alternativo_px_a_plano.json'))['camino'])
 json.dump(out,open('/home/user/repo/data/informacion_obra.json','w'),ensure_ascii=False,separators=(',',':'))
 print(sum(s['superficie'] for s in sitios), sum(1 for s in sitios if isinstance(s['orden'],int)))

@@ -1,6 +1,7 @@
 """Loma La Cruz: avance de obra vs carta Gantt (terrazas, muros de contención, fundaciones de casas y alcantarillado)."""
 from __future__ import annotations
 
+import base64
 import json
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -342,6 +343,7 @@ EMPRESA_COLOR = {"BI": "#173579", "CCP": "#E07B00"}
 ACCESO_COLOR = "#1E9E57"
 EXTINTOR_COLOR = "#D62828"
 ELECTRICO_COLOR = "#F2B705"
+CAMINO_COLOR = "#F27C00"
 INICIO_LINEA, FIN_LINEA = date(2026, 12, 14), date(2027, 3, 15)
 MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 DIA = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
@@ -349,6 +351,13 @@ DIA = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
 
 def leer_informacion_obra() -> dict:
     return _json("informacion_obra.json")
+
+
+@st.cache_data
+def _logo(empresa: str) -> str | None:
+    """Logo de la empresa (data/logos/logo_<empresa>.png) como data URI para los pines del plano."""
+    f = DATA_DIR / "logos" / f"logo_{empresa}.png"
+    return "data:image/png;base64," + base64.b64encode(f.read_bytes()).decode() if f.exists() else None
 
 
 def _m2(v: float) -> str:
@@ -378,7 +387,7 @@ def _periodo(x: dict) -> str:
 def _capas_faena(info: dict, d: date):
     """Capas que cambian con la fecha, siempre en el mismo número y orden (las usa cada cuadro de la animación):
     una por tramo, instalaciones, accesos, extintores y puntos eléctricos; más las etiquetas de los tramos."""
-    capas, notas = [], []
+    capas, notas, imagenes = [], [], []
     for t in info["tramos"]:
         n, u = int(t["tramo"]), t["urbanizadora"]
         ini, fin = _f(u["desde"]), _f(u["hasta"])
@@ -406,13 +415,20 @@ def _capas_faena(info: dict, d: date):
     ins = [i for i in vig if i["tipo"] == "instalacion"]
     acc = [i for i in vig if i["tipo"] == "acceso"]
     hover = lambda i: f"<b>{i['nombre']}</b><br>{i['ubicacion']} · {_periodo(i)}"
+    # cada instalación con el logo de su empresa (imagen del layout) y su nombre encima; el marcador es solo para
+    # el cuadro al pasar el mouse
     capas.append(go.Scatter(
-        x=[i["x"] for i in ins], y=[i["y"] for i in ins], mode="markers+text",
-        text=[i["nombre"].replace("Instalaciones ", "").replace("Oficinas", "Of.") for i in ins],
-        textposition="top center", textfont=dict(size=10, color="#1F2328"),
-        marker=dict(size=18, symbol="square", color=[EMPRESA_COLOR.get(i["empresa"], "#555") for i in ins],
-                    line=dict(color="white", width=2)),
+        x=[i["x"] for i in ins], y=[i["y"] + 85 for i in ins], mode="markers+text",
+        text=[f"<b>{i['nombre']}</b>" for i in ins], textposition="top center",
+        textfont=dict(size=10, color=[EMPRESA_COLOR.get(i["empresa"], "#555") for i in ins]),
+        marker=dict(size=34, color="rgba(0,0,0,0)"),
         hovertext=[hover(i) for i in ins], hoverinfo="text", showlegend=False))
+    for i in ins:
+        logo = _logo(i["empresa"])
+        if logo:
+            ancho, alto = (250, 100) if i["empresa"] == "CCP" else (150, 150)
+            imagenes.append(dict(source=logo, xref="x", yref="y", x=i["x"], y=i["y"], sizex=ancho, sizey=alto,
+                                 xanchor="center", yanchor="middle", sizing="contain", layer="above"))
     capas.append(go.Scatter(
         x=[i["x"] for i in acc], y=[i["y"] for i in acc], mode="markers+text", text=["Acceso"] * len(acc),
         textposition="bottom center", textfont=dict(size=11, color=ACCESO_COLOR),
@@ -420,27 +436,35 @@ def _capas_faena(info: dict, d: date):
         hovertext=[hover(i) for i in acc], hoverinfo="text", showlegend=False))
     # extintores y puntos eléctricos (Fer): por ahora en cada instalación de faena vigente, de cualquier empresa
     capas.append(go.Scatter(
-        x=[i["x"] - 55 for i in ins], y=[i["y"] - 70 for i in ins], mode="markers",
+        x=[i["x"] - 60 for i in ins], y=[i["y"] - 115 for i in ins], mode="markers",
         marker=dict(size=9, symbol="circle", color=EXTINTOR_COLOR, line=dict(color="white", width=1)),
         hovertext=[f"<b>Extintor</b><br>{i['nombre']} · {i['ubicacion']}" for i in ins], hoverinfo="text", showlegend=False))
     capas.append(go.Scatter(
-        x=[i["x"] + 55 for i in ins], y=[i["y"] - 70 for i in ins], mode="markers",
+        x=[i["x"] + 60 for i in ins], y=[i["y"] - 115 for i in ins], mode="markers",
         marker=dict(size=10, symbol="diamond", color=ELECTRICO_COLOR, line=dict(color="#5A4500", width=1)),
         hovertext=[f"<b>Punto eléctrico</b><br>{i['nombre']} · {i['ubicacion']}" for i in ins], hoverinfo="text",
         showlegend=False))
-    return capas, notas
+    # siempre el mismo número de imágenes: al animar, Plotly mezcla las listas por posición y dejaría logos viejos
+    imagenes += [dict(source="", visible=False, x=0, y=0, xref="x", yref="y", sizex=1, sizey=1)] * (
+        len(info["instalaciones"]) - len(imagenes))
+    return capas, notas, imagenes
 
 
 def mapa_informacion_obra(alto: int = 700) -> go.Figure:
     info = leer_informacion_obra()
     dias = [INICIO_LINEA + timedelta(days=i) for i in range((FIN_LINEA - INICIO_LINEA).days + 1)]
     hoy = min(max(HOY, INICIO_LINEA), FIN_LINEA)
-    capas_hoy, notas_hoy = _capas_faena(info, hoy)
+    capas_hoy, notas_hoy, imagenes_hoy = _capas_faena(info, hoy)
     idx = []
 
     def extra(fig: go.Figure):
         idx.extend(range(len(fig.data), len(fig.data) + 3))
         fig.add_traces(capas_hoy[:3])                       # tramos (debajo del límite y de los círculos)
+        camino = info.get("camino_alternativo")
+        if camino:
+            xs, ys = _lineas(camino["lineas"])
+            fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=CAMINO_COLOR, width=5), hoverinfo="text",
+                                     text="<b>Camino alternativo</b><br>Presente durante todo el proyecto", showlegend=False))
         xs, ys = _lineas(info["limite_primera_etapa"])
         fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=AZUL_ORDEN, width=3, dash="dash"),
                                  hoverinfo="text", text="Límite de la primera etapa", showlegend=False))
@@ -460,10 +484,12 @@ def mapa_informacion_obra(alto: int = 700) -> go.Figure:
     fig = plano(alto=alto, extra=extra)
     for a in notas_hoy:
         fig.add_annotation(**a)
+    for im in imagenes_hoy:
+        fig.add_layout_image(**im)
     marco = []
     for d in dias:
-        capas, notas = _capas_faena(info, d)
-        marco.append(go.Frame(name=d.isoformat(), data=capas, traces=idx, layout=dict(annotations=notas)))
+        capas, notas, imagenes = _capas_faena(info, d)
+        marco.append(go.Frame(name=d.isoformat(), data=capas, traces=idx, layout=dict(annotations=notas, images=imagenes)))
     fig.frames = marco
     anim = lambda dur: dict(mode="immediate", frame=dict(duration=dur, redraw=True), transition=dict(duration=0))
     fig.update_layout(
@@ -530,8 +556,13 @@ def pagina_informacion_obra():
         html += fila(f"<span style='display:inline-block;width:30px;border-top:3px dashed {AZUL_ORDEN};vertical-align:4px;"
                      f"margin-right:8px'></span>", "Límite de la primera etapa")
         html += fila(circulo("1"), "Orden de construcción") + fila(circulo("P"), "Casa piloto")
-        html += fila(icono(f"width:14px;height:14px;background:{EMPRESA_COLOR['BI']}"), "Instalación BI")
-        html += fila(icono(f"width:14px;height:14px;background:{EMPRESA_COLOR['CCP']}"), "Instalación CCP")
+        for emp, ancho in (("BI", 22), ("CCP", 44)):
+            logo = _logo(emp)
+            html += fila(f"<img src='{logo}' style='height:22px;width:{ancho}px;object-fit:contain;vertical-align:-6px;"
+                         f"margin-right:8px'>" if logo else icono(f"width:14px;height:14px;background:{EMPRESA_COLOR[emp]}"),
+                         f"Instalación {emp}")
+        html += fila(f"<span style='display:inline-block;width:30px;border-top:5px solid {CAMINO_COLOR};vertical-align:3px;"
+                     f"margin-right:8px'></span>", "Camino alternativo (todo el proyecto)")
         html += fila(f"<span style='color:{ACCESO_COLOR};font-size:18px;margin-right:8px'>★</span>", "Acceso a la obra")
         html += fila(icono(f"width:10px;height:10px;border-radius:50%;background:{EXTINTOR_COLOR}"), "Extintor")
         html += fila(icono(f"width:10px;height:10px;transform:rotate(45deg);background:{ELECTRICO_COLOR}"),
