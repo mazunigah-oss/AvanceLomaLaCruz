@@ -190,9 +190,11 @@ def _poligono(fig: go.Figure, x, y, relleno: str, borde: str, ancho: float, text
                              hoveron="fills", hoverinfo="text", text=texto, showlegend=False))
 
 
-def plano(terraza=None, casa=None, muros=None, alto: int = 470, extra=None, ancho_lineas: float = 3) -> go.Figure:
+def plano(terraza=None, casa=None, muros=None, alto: int = 470, extra=None, ancho_lineas: float = 3,
+          debajo=None) -> go.Figure:
     """terraza(f) y casa(c) devuelven (color, texto) para pintar esa capa; muros es una lista de (partes, color, texto)
-    (también se usa para los tramos de alcantarillado); extra(fig) agrega capas encima (cámaras)."""
+    (también se usa para los tramos de alcantarillado); extra(fig) agrega capas encima (cámaras); debajo(fig) pinta
+    zonas bajo las líneas del plano (calles, deslindes), para que queden como parte del dibujo y no como un parche."""
     ctx, feats = leer_contexto(), leer_plano()
     tipos = {f["sitio"]: f["tipo"] for f in feats if f["elemento"] == "sitio"}
     fig = go.Figure()
@@ -203,6 +205,8 @@ def plano(terraza=None, casa=None, muros=None, alto: int = 470, extra=None, anch
             _poligono(fig, f["x"], f["y"], color, "white", 0.8, texto)
     else:
         _trazo(fig, [list(zip(f["x"], f["y"])) for f in terrazas], "white", 0.8, FONDO)
+    if debajo:
+        debajo(fig)
     _trazo(fig, ctx["contexto"], "#B8BDC4", 0.8)
     _trazo(fig, [e["puntos"] for e in ctx["edificios"]], "#8C93A0", 0.8, "#E4E7EC")
     if casa:
@@ -341,8 +345,6 @@ GRIS_URB = "#8C9199"          # tramo con la urbanizadora trabajando: no utiliza
 AZUL_ORDEN = "#173579"
 EMPRESA_COLOR = {"BI": "#173579", "CCP": "#E07B00"}
 ACCESO_COLOR = "#1E9E57"
-EXTINTOR_COLOR = "#D62828"
-ELECTRICO_COLOR = "#F2B705"
 CAMINO_COLOR = "#F27C00"
 INICIO_LINEA, FIN_LINEA = date(2026, 12, 14), date(2027, 3, 15)
 MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
@@ -398,11 +400,11 @@ def _capas_faena(info: dict, d: date):
         texto = f"<b>{t['nombre']}</b><br>Urbanizadora: {_dm(ini)} → {_dm(fin)}<br>{estado}"
         if trabajando:
             capas.append(go.Scatter(x=xs, y=ys, mode="lines", fill="toself", fillcolor="rgba(140,145,153,0.85)",
-                                    line=dict(color="#5A5F66", width=1.2), fillpattern=dict(shape=""),
+                                    line=dict(width=0), fillpattern=dict(shape=""),
                                     hoveron="fills", hoverinfo="text", text=texto, showlegend=False))
         else:
             capas.append(go.Scatter(x=xs, y=ys, mode="lines", fill="toself", fillcolor=TRAMO_FONDO[n],
-                                    line=dict(color=TRAMO_COLOR[n], width=1.2),
+                                    line=dict(width=0),
                                     fillpattern=dict(shape="") if n == 1 else
                                     dict(shape="/", fgcolor=TRAMO_COLOR[n], size=9, solidity=0.35),
                                     hoveron="fills", hoverinfo="text", text=texto, showlegend=False))
@@ -436,12 +438,12 @@ def _capas_faena(info: dict, d: date):
         hovertext=[hover(i) for i in acc], hoverinfo="text", showlegend=False))
     # extintores y puntos eléctricos (Fer): por ahora en cada instalación de faena vigente, de cualquier empresa
     capas.append(go.Scatter(
-        x=[i["x"] - 60 for i in ins], y=[i["y"] - 115 for i in ins], mode="markers",
-        marker=dict(size=9, symbol="circle", color=EXTINTOR_COLOR, line=dict(color="white", width=1)),
+        x=[i["x"] - 70 for i in ins], y=[i["y"] - 160 for i in ins], mode="text",
+        text=["🧯"] * len(ins), textfont=dict(size=18),
         hovertext=[f"<b>Extintor</b><br>{i['nombre']} · {i['ubicacion']}" for i in ins], hoverinfo="text", showlegend=False))
     capas.append(go.Scatter(
-        x=[i["x"] + 60 for i in ins], y=[i["y"] - 115 for i in ins], mode="markers",
-        marker=dict(size=10, symbol="diamond", color=ELECTRICO_COLOR, line=dict(color="#5A4500", width=1)),
+        x=[i["x"] + 70 for i in ins], y=[i["y"] - 160 for i in ins], mode="text",
+        text=["⚡"] * len(ins), textfont=dict(size=18),
         hovertext=[f"<b>Punto eléctrico</b><br>{i['nombre']} · {i['ubicacion']}" for i in ins], hoverinfo="text",
         showlegend=False))
     # siempre el mismo número de imágenes: al animar, Plotly mezcla las listas por posición y dejaría logos viejos
@@ -457,14 +459,18 @@ def mapa_informacion_obra(alto: int = 700) -> go.Figure:
     capas_hoy, notas_hoy, imagenes_hoy = _capas_faena(info, hoy)
     idx = []
 
-    def extra(fig: go.Figure):
+    def zonas(fig: go.Figure):
+        # tramos y camino alternativo ajustados a las calles y deslindes del plano base; van bajo sus líneas
         idx.extend(range(len(fig.data), len(fig.data) + 3))
-        fig.add_traces(capas_hoy[:3])                       # tramos (debajo del límite y de los círculos)
+        fig.add_traces(capas_hoy[:3])
         camino = info.get("camino_alternativo")
         if camino:
-            xs, ys = _lineas(camino["lineas"])
-            fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=CAMINO_COLOR, width=5), hoverinfo="text",
+            xs, ys = _lineas(camino.get("franja") or camino["lineas"])
+            fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", fill="toself", fillcolor="rgba(242,124,0,0.80)",
+                                     line=dict(width=0), hoveron="fills", hoverinfo="text",
                                      text="<b>Camino alternativo</b><br>Presente durante todo el proyecto", showlegend=False))
+
+    def extra(fig: go.Figure):
         xs, ys = _lineas(info["limite_primera_etapa"])
         fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=AZUL_ORDEN, width=3, dash="dash"),
                                  hoverinfo="text", text="Límite de la primera etapa", showlegend=False))
@@ -481,7 +487,7 @@ def mapa_informacion_obra(alto: int = 700) -> go.Figure:
         fig.add_traces(capas_hoy[3:])                       # pines encima de todo lo demás
         idx.extend(range(n0, n0 + len(capas_hoy) - 3))
 
-    fig = plano(alto=alto, extra=extra)
+    fig = plano(alto=alto, extra=extra, debajo=zonas)
     for a in notas_hoy:
         fig.add_annotation(**a)
     for im in imagenes_hoy:
@@ -564,9 +570,8 @@ def pagina_informacion_obra():
         html += fila(f"<span style='display:inline-block;width:30px;border-top:5px solid {CAMINO_COLOR};vertical-align:3px;"
                      f"margin-right:8px'></span>", "Camino alternativo (todo el proyecto)")
         html += fila(f"<span style='color:{ACCESO_COLOR};font-size:18px;margin-right:8px'>★</span>", "Acceso a la obra")
-        html += fila(icono(f"width:10px;height:10px;border-radius:50%;background:{EXTINTOR_COLOR}"), "Extintor")
-        html += fila(icono(f"width:10px;height:10px;transform:rotate(45deg);background:{ELECTRICO_COLOR}"),
-                     "Punto eléctrico")
+        html += fila("<span style='font-size:18px;margin-right:8px'>🧯</span>", "Extintor")
+        html += fila("<span style='font-size:18px;margin-right:8px'>⚡</span>", "Punto eléctrico")
         st.markdown(html + "</div>", unsafe_allow_html=True)
         st.write("")
         st.markdown("**Urbanizadora por tramo**")
