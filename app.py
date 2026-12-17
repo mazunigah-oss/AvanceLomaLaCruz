@@ -190,9 +190,11 @@ def _poligono(fig: go.Figure, x, y, relleno: str, borde: str, ancho: float, text
                              hoveron="fills", hoverinfo="text", text=texto, showlegend=False))
 
 
-def plano(terraza=None, casa=None, muros=None, alto: int = 470, extra=None, ancho_lineas: float = 3) -> go.Figure:
+def plano(terraza=None, casa=None, muros=None, alto: int = 470, extra=None, ancho_lineas: float = 3,
+          debajo=None) -> go.Figure:
     """terraza(f) y casa(c) devuelven (color, texto) para pintar esa capa; muros es una lista de (partes, color, texto)
-    (también se usa para los tramos de alcantarillado); extra(fig) agrega capas encima (cámaras)."""
+    (también se usa para los tramos de alcantarillado); extra(fig) agrega capas encima (cámaras); debajo(fig) pinta
+    zonas bajo las líneas del plano (calles, deslindes), para que queden como parte del dibujo y no como un parche."""
     ctx, feats = leer_contexto(), leer_plano()
     tipos = {f["sitio"]: f["tipo"] for f in feats if f["elemento"] == "sitio"}
     fig = go.Figure()
@@ -203,6 +205,8 @@ def plano(terraza=None, casa=None, muros=None, alto: int = 470, extra=None, anch
             _poligono(fig, f["x"], f["y"], color, "white", 0.8, texto)
     else:
         _trazo(fig, [list(zip(f["x"], f["y"])) for f in terrazas], "white", 0.8, FONDO)
+    if debajo:
+        debajo(fig)
     _trazo(fig, ctx["contexto"], "#B8BDC4", 0.8)
     _trazo(fig, [e["puntos"] for e in ctx["edificios"]], "#8C93A0", 0.8, "#E4E7EC")
     if casa:
@@ -396,11 +400,11 @@ def _capas_faena(info: dict, d: date):
         texto = f"<b>{t['nombre']}</b><br>Urbanizadora: {_dm(ini)} → {_dm(fin)}<br>{estado}"
         if trabajando:
             capas.append(go.Scatter(x=xs, y=ys, mode="lines", fill="toself", fillcolor="rgba(140,145,153,0.85)",
-                                    line=dict(color="#5A5F66", width=1.2), fillpattern=dict(shape=""),
+                                    line=dict(width=0), fillpattern=dict(shape=""),
                                     hoveron="fills", hoverinfo="text", text=texto, showlegend=False))
         else:
             capas.append(go.Scatter(x=xs, y=ys, mode="lines", fill="toself", fillcolor=TRAMO_FONDO[n],
-                                    line=dict(color=TRAMO_COLOR[n], width=1.2),
+                                    line=dict(width=0),
                                     fillpattern=dict(shape="") if n == 1 else
                                     dict(shape="/", fgcolor=TRAMO_COLOR[n], size=9, solidity=0.35),
                                     hoveron="fills", hoverinfo="text", text=texto, showlegend=False))
@@ -455,14 +459,18 @@ def mapa_informacion_obra(alto: int = 700) -> go.Figure:
     capas_hoy, notas_hoy, imagenes_hoy = _capas_faena(info, hoy)
     idx = []
 
-    def extra(fig: go.Figure):
+    def zonas(fig: go.Figure):
+        # tramos y camino alternativo ajustados a las calles y deslindes del plano base; van bajo sus líneas
         idx.extend(range(len(fig.data), len(fig.data) + 3))
-        fig.add_traces(capas_hoy[:3])                       # tramos (debajo del límite y de los círculos)
+        fig.add_traces(capas_hoy[:3])
         camino = info.get("camino_alternativo")
         if camino:
-            xs, ys = _lineas(camino["lineas"])
-            fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=CAMINO_COLOR, width=5), hoverinfo="text",
+            xs, ys = _lineas(camino.get("franja") or camino["lineas"])
+            fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", fill="toself", fillcolor="rgba(242,124,0,0.80)",
+                                     line=dict(width=0), hoveron="fills", hoverinfo="text",
                                      text="<b>Camino alternativo</b><br>Presente durante todo el proyecto", showlegend=False))
+
+    def extra(fig: go.Figure):
         xs, ys = _lineas(info["limite_primera_etapa"])
         fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=AZUL_ORDEN, width=3, dash="dash"),
                                  hoverinfo="text", text="Límite de la primera etapa", showlegend=False))
@@ -479,7 +487,7 @@ def mapa_informacion_obra(alto: int = 700) -> go.Figure:
         fig.add_traces(capas_hoy[3:])                       # pines encima de todo lo demás
         idx.extend(range(n0, n0 + len(capas_hoy) - 3))
 
-    fig = plano(alto=alto, extra=extra)
+    fig = plano(alto=alto, extra=extra, debajo=zonas)
     for a in notas_hoy:
         fig.add_annotation(**a)
     for im in imagenes_hoy:
