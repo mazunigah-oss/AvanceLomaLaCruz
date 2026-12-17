@@ -3,7 +3,7 @@ parte del plano, no un parche encima). Correr después de build.py.
 - Calles del plano base = cierre (closing) de sitios + plaza central, menos sitios y plaza.
 - Tramo en calle = (tramo del PDF agrandado 90) ∩ calles  ∪  (tramo del PDF − sitios). Así sus bordes son los
   deslindes de los sitios y el borde de la plaza.
-- Franja norte del tramo 2 (sobre sitios 12-16) = fondo de patio de esos sitios (calza 80-90 % con el PDF).
+- Franja norte del tramo 2 (sobre sitios 12-16) = camino con la forma del PDF, recortado a los sitios (Fer).
 - Camino alternativo: el dibujo de Fer se pega a la línea más cercana del plano (deslindes y contexto) con el camino
   más corto por la red de líneas, castigando alejarse del dibujo; se pinta como franja de 60 de ancho."""
 import json, heapq, numpy as np
@@ -32,7 +32,9 @@ for t in info['tramos']:
     for p in t['poligonos_pdf']:
         P = Polygon(p).buffer(0)
         if int(t['tramo']) == 2 and P.intersection(sit).area > 0.5 * P.area:    # franja norte sobre sitios 12-16
-            g = unary_union([fondo[s] for s in range(12, 17)])
+            # Fer (17 dic 2026): es un camino con su propia delimitación (no la del fondo de patio): se usa la forma
+            # del PDF, recortada al terreno de los sitios y pintada bajo las líneas del plano
+            g = P.intersection(sit.buffer(5))
         else:
             g = unary_union([P.buffer(90).intersection(road), P.difference(O.buffer(5))]).buffer(1).buffer(-1)
         partes += anillos(g)
