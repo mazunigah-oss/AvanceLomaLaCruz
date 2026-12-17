@@ -1,6 +1,7 @@
 """Loma La Cruz: avance de obra vs carta Gantt (terrazas, muros de contención, fundaciones de casas y alcantarillado)."""
 from __future__ import annotations
 
+import base64
 import json
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -328,6 +329,266 @@ def simbologia(items: list[str], conteo: dict | None = None):
     st.markdown(html + "</div>", unsafe_allow_html=True)
 
 
+# ---------- hoja Información de obra ----------
+# Situación de la obra para tomar decisiones. Plano "Sitios y orden de construcción" (Loma_La_Cruz_Norte_Vectorial_v3.pdf)
+# dibujado sobre el plano base de la app, con una línea de tiempo abajo (día a día) que muestra cómo cambia la faena:
+# tramos en gris mientras trabaja la urbanizadora (no utilizables), instalaciones de faena, accesos, extintores y puntos
+# eléctricos según sus fechas. Es aparte de los frentes (no usa la Gantt ni los estados).
+# Orden de construcción (Fer, 17 dic 2026): el original del programa V5, pero el sitio 3 pasa a ser el 12.
+TRAMO_COLOR = {1: "#C6F51A", 2: "#FF57B0", 3: "#00C8F0"}
+TRAMO_FONDO = {1: "rgba(198,245,26,0.75)", 2: "rgba(255,87,176,0.10)", 3: "rgba(0,200,240,0.10)"}
+GRIS_URB = "#8C9199"          # tramo con la urbanizadora trabajando: no utilizable
+AZUL_ORDEN = "#173579"
+EMPRESA_COLOR = {"BI": "#173579", "CCP": "#E07B00"}
+ACCESO_COLOR = "#1E9E57"
+EXTINTOR_COLOR = "#D62828"
+ELECTRICO_COLOR = "#F2B705"
+CAMINO_COLOR = "#F27C00"
+INICIO_LINEA, FIN_LINEA = date(2026, 12, 14), date(2027, 3, 15)
+MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+DIA = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
+
+
+def leer_informacion_obra() -> dict:
+    return _json("informacion_obra.json")
+
+
+@st.cache_data
+def _logo(empresa: str) -> str | None:
+    """Logo de la empresa (data/logos/logo_<empresa>.png) como data URI para los pines del plano."""
+    f = DATA_DIR / "logos" / f"logo_{empresa}.png"
+    return "data:image/png;base64," + base64.b64encode(f.read_bytes()).decode() if f.exists() else None
+
+
+def _m2(v: float) -> str:
+    return f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _f(iso: str | None) -> date | None:
+    return date.fromisoformat(iso) if iso else None
+
+
+def _dm(d: date) -> str:
+    return f"{d.day} {MES[d.month - 1]}"
+
+
+def _vigente(d: date, x: dict) -> bool:
+    return (x["desde"] is None or d >= _f(x["desde"])) and (x["hasta"] is None or d <= _f(x["hasta"]))
+
+
+def _periodo(x: dict) -> str:
+    if x["desde"] and x["hasta"]:
+        return f"{_dm(_f(x['desde']))} → {_dm(_f(x['hasta']))}"
+    if x["hasta"]:
+        return f"hasta el {_dm(_f(x['hasta']))}"
+    return f"desde el {_dm(_f(x['desde']))}" if x["desde"] else "siempre"
+
+
+def _capas_faena(info: dict, d: date):
+    """Capas que cambian con la fecha, siempre en el mismo número y orden (las usa cada cuadro de la animación):
+    una por tramo, instalaciones, accesos, extintores y puntos eléctricos; más las etiquetas de los tramos."""
+    capas, notas, imagenes = [], [], []
+    for t in info["tramos"]:
+        n, u = int(t["tramo"]), t["urbanizadora"]
+        ini, fin = _f(u["desde"]), _f(u["hasta"])
+        xs, ys = _lineas(t["poligonos"])
+        trabajando = ini <= d <= fin
+        estado = ("Urbanizadora trabajando: <b>no utilizable</b>" if trabajando else
+                  "Liberado por la urbanizadora" if d > fin else "Urbanizadora aún no entra")
+        texto = f"<b>{t['nombre']}</b><br>Urbanizadora: {_dm(ini)} → {_dm(fin)}<br>{estado}"
+        if trabajando:
+            capas.append(go.Scatter(x=xs, y=ys, mode="lines", fill="toself", fillcolor="rgba(140,145,153,0.85)",
+                                    line=dict(color="#5A5F66", width=1.2), fillpattern=dict(shape=""),
+                                    hoveron="fills", hoverinfo="text", text=texto, showlegend=False))
+        else:
+            capas.append(go.Scatter(x=xs, y=ys, mode="lines", fill="toself", fillcolor=TRAMO_FONDO[n],
+                                    line=dict(color=TRAMO_COLOR[n], width=1.2),
+                                    fillpattern=dict(shape="") if n == 1 else
+                                    dict(shape="/", fgcolor=TRAMO_COLOR[n], size=9, solidity=0.35),
+                                    hoveron="fills", hoverinfo="text", text=texto, showlegend=False))
+        for x, y in t["etiquetas"]:
+            notas.append(dict(x=x, y=y, showarrow=False, opacity=0.95, borderpad=3,
+                              text=f"<b>{t['nombre']}</b>" + (" · urbanizadora" if trabajando else ""),
+                              font=dict(size=11, color="white" if trabajando else "#1F2328"),
+                              bgcolor=GRIS_URB if trabajando else TRAMO_COLOR[n]))
+    vig = [i for i in info["instalaciones"] if _vigente(d, i)]
+    ins = [i for i in vig if i["tipo"] == "instalacion"]
+    acc = [i for i in vig if i["tipo"] == "acceso"]
+    hover = lambda i: f"<b>{i['nombre']}</b><br>{i['ubicacion']} · {_periodo(i)}"
+    # cada instalación con el logo de su empresa (imagen del layout) y su nombre encima; el marcador es solo para
+    # el cuadro al pasar el mouse
+    capas.append(go.Scatter(
+        x=[i["x"] for i in ins], y=[i["y"] + 85 for i in ins], mode="markers+text",
+        text=[f"<b>{i['nombre']}</b>" for i in ins], textposition="top center",
+        textfont=dict(size=10, color=[EMPRESA_COLOR.get(i["empresa"], "#555") for i in ins]),
+        marker=dict(size=34, color="rgba(0,0,0,0)"),
+        hovertext=[hover(i) for i in ins], hoverinfo="text", showlegend=False))
+    for i in ins:
+        logo = _logo(i["empresa"])
+        if logo:
+            ancho, alto = (250, 100) if i["empresa"] == "CCP" else (150, 150)
+            imagenes.append(dict(source=logo, xref="x", yref="y", x=i["x"], y=i["y"], sizex=ancho, sizey=alto,
+                                 xanchor="center", yanchor="middle", sizing="contain", layer="above"))
+    capas.append(go.Scatter(
+        x=[i["x"] for i in acc], y=[i["y"] for i in acc], mode="markers+text", text=["Acceso"] * len(acc),
+        textposition="bottom center", textfont=dict(size=11, color=ACCESO_COLOR),
+        marker=dict(size=20, symbol="star", color=ACCESO_COLOR, line=dict(color="white", width=1.5)),
+        hovertext=[hover(i) for i in acc], hoverinfo="text", showlegend=False))
+    # extintores y puntos eléctricos (Fer): por ahora en cada instalación de faena vigente, de cualquier empresa
+    capas.append(go.Scatter(
+        x=[i["x"] - 60 for i in ins], y=[i["y"] - 115 for i in ins], mode="markers",
+        marker=dict(size=9, symbol="circle", color=EXTINTOR_COLOR, line=dict(color="white", width=1)),
+        hovertext=[f"<b>Extintor</b><br>{i['nombre']} · {i['ubicacion']}" for i in ins], hoverinfo="text", showlegend=False))
+    capas.append(go.Scatter(
+        x=[i["x"] + 60 for i in ins], y=[i["y"] - 115 for i in ins], mode="markers",
+        marker=dict(size=10, symbol="diamond", color=ELECTRICO_COLOR, line=dict(color="#5A4500", width=1)),
+        hovertext=[f"<b>Punto eléctrico</b><br>{i['nombre']} · {i['ubicacion']}" for i in ins], hoverinfo="text",
+        showlegend=False))
+    # siempre el mismo número de imágenes: al animar, Plotly mezcla las listas por posición y dejaría logos viejos
+    imagenes += [dict(source="", visible=False, x=0, y=0, xref="x", yref="y", sizex=1, sizey=1)] * (
+        len(info["instalaciones"]) - len(imagenes))
+    return capas, notas, imagenes
+
+
+def mapa_informacion_obra(alto: int = 700) -> go.Figure:
+    info = leer_informacion_obra()
+    dias = [INICIO_LINEA + timedelta(days=i) for i in range((FIN_LINEA - INICIO_LINEA).days + 1)]
+    hoy = min(max(HOY, INICIO_LINEA), FIN_LINEA)
+    capas_hoy, notas_hoy, imagenes_hoy = _capas_faena(info, hoy)
+    idx = []
+
+    def extra(fig: go.Figure):
+        idx.extend(range(len(fig.data), len(fig.data) + 3))
+        fig.add_traces(capas_hoy[:3])                       # tramos (debajo del límite y de los círculos)
+        camino = info.get("camino_alternativo")
+        if camino:
+            xs, ys = _lineas(camino["lineas"])
+            fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=CAMINO_COLOR, width=5), hoverinfo="text",
+                                     text="<b>Camino alternativo</b><br>Presente durante todo el proyecto", showlegend=False))
+        xs, ys = _lineas(info["limite_primera_etapa"])
+        fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=AZUL_ORDEN, width=3, dash="dash"),
+                                 hoverinfo="text", text="Límite de la primera etapa", showlegend=False))
+        con = [s for s in info["sitios"] if s["orden"] is not None]
+        fig.add_trace(go.Scatter(
+            x=[s["x"] for s in con], y=[s["y"] for s in con], mode="markers+text", text=[str(s["orden"]) for s in con],
+            textfont=dict(size=11, color=AZUL_ORDEN, family="Arial Black"),
+            marker=dict(size=22, color="white", line=dict(color=AZUL_ORDEN, width=2)),
+            hovertext=[(f"<b>Casa piloto · Sitio {s['sitio']}</b>" if s["orden"] == "P" else
+                        f"<b>Orden {s['orden']} · Sitio {s['sitio']}</b>")
+                       + f"<br>Casa {s['codigo']} · {_m2(s['superficie'])} m²" for s in con],
+            hoverinfo="text", showlegend=False))
+        n0 = len(fig.data)
+        fig.add_traces(capas_hoy[3:])                       # pines encima de todo lo demás
+        idx.extend(range(n0, n0 + len(capas_hoy) - 3))
+
+    fig = plano(alto=alto, extra=extra)
+    for a in notas_hoy:
+        fig.add_annotation(**a)
+    for im in imagenes_hoy:
+        fig.add_layout_image(**im)
+    marco = []
+    for d in dias:
+        capas, notas, imagenes = _capas_faena(info, d)
+        marco.append(go.Frame(name=d.isoformat(), data=capas, traces=idx, layout=dict(annotations=notas, images=imagenes)))
+    fig.frames = marco
+    anim = lambda dur: dict(mode="immediate", frame=dict(duration=dur, redraw=True), transition=dict(duration=0))
+    fig.update_layout(
+        margin=dict(l=0, r=0, t=0, b=110), height=alto + 110,
+        sliders=[dict(
+            active=dias.index(hoy), x=0.12, len=0.88, y=0, yanchor="top", pad=dict(t=40, b=0),
+            currentvalue=dict(prefix="Fecha: ", font=dict(size=15, color="#1F2328"), xanchor="left"),
+            font=dict(size=1, color="rgba(0,0,0,0)"), ticklen=3, tickcolor="#B8BDC4",
+            bgcolor="#E4E7EC", activebgcolor=AZUL_ORDEN, bordercolor="#B8BDC4",
+            steps=[dict(method="animate", label=f"{DIA[d.weekday()]} {d.day} {MES[d.month - 1]} {d.year}"
+                        + (" · hoy" if d == HOY else ""), args=[[d.isoformat()], anim(0)]) for d in dias])],
+        updatemenus=[dict(
+            type="buttons", direction="left", x=0, y=0, yanchor="top", xanchor="left", pad=dict(t=48, r=8),
+            showactive=False, bgcolor="white", bordercolor="#B8BDC4", font=dict(size=12),
+            buttons=[dict(label="▶", method="animate", args=[None, dict(anim(180), fromcurrent=True)]),
+                     dict(label="❚❚", method="animate", args=[[None], anim(0)])])],
+    )
+    return fig
+
+
+def _tabla_html(filas: list[list[str]], cabecera: list[str]) -> str:
+    th = "".join(f"<th style='text-align:left;padding:4px 6px;border-bottom:1px solid #D0D4DA'>{c}</th>" for c in cabecera)
+    tr = "".join("<tr>" + "".join(f"<td style='padding:4px 6px;border-bottom:1px solid #EEF0F2'>{c}</td>" for c in f)
+                 + "</tr>" for f in filas)
+    return f"<table style='width:100%;border-collapse:collapse;font-size:0.85rem'><tr>{th}</tr>{tr}</table>"
+
+
+def pagina_informacion_obra():
+    info = leer_informacion_obra()
+    sitios = pd.DataFrame(info["sitios"])
+    con_orden = sitios[sitios["orden"].map(lambda o: isinstance(o, int))].sort_values("orden")
+    piloto = sitios[sitios["orden"] == "P"]
+    st.subheader("Información de obra")
+    st.caption("Situación de la obra para tomar decisiones. Mueve la línea de tiempo bajo el plano (o presiona ▶) para "
+               "ver cómo cambia la faena día a día: los tramos quedan en gris mientras trabaja la urbanizadora "
+               "(no utilizables) y las instalaciones, accesos, extintores y puntos eléctricos aparecen según sus fechas.")
+    hoy = HOY
+    urb = [t for t in info["tramos"] if _f(t["urbanizadora"]["desde"]) <= hoy <= _f(t["urbanizadora"]["hasta"])]
+    prox = sorted((t for t in info["tramos"] if _f(t["urbanizadora"]["desde"]) > hoy), key=lambda t: t["urbanizadora"]["desde"])
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Urbanizadora hoy", ", ".join(t["nombre"] for t in urb) if urb else "Sin tramo")
+    c2.metric("Próximo tramo", f"{prox[0]['nombre']} · {_dm(_f(prox[0]['urbanizadora']['desde']))}" if prox else "—")
+    c3.metric("Sitios con orden", len(con_orden))
+    c4.metric("Casa piloto", f"Sitio {int(piloto['sitio'].iloc[0])}" if len(piloto) else "—")
+
+    izq, der = st.columns([2.3, 1], gap="large")
+    with izq:
+        st.plotly_chart(mapa_informacion_obra(), width="stretch",
+                        config={"scrollZoom": True, "displaylogo": False, "modeBarButtonsToRemove": ["select2d", "lasso2d"]})
+    with der:
+        cuadro = lambda c: (f"<span style='display:inline-block;width:30px;height:12px;border-radius:3px;vertical-align:0;"
+                            f"margin-right:8px;background:{c}'></span>")
+        icono = lambda estilo: f"<span style='display:inline-block;margin-right:8px;vertical-align:-2px;{estilo}'></span>"
+        circulo = lambda t: (f"<span style='display:inline-block;width:20px;height:20px;border-radius:50%;"
+                             f"border:2px solid {AZUL_ORDEN};color:{AZUL_ORDEN};font-weight:700;font-size:11px;"
+                             f"text-align:center;line-height:17px;margin-right:8px'>{t}</span>")
+        fila = lambda simbolo, texto: f"<div style='margin-top:7px'>{simbolo}{texto}</div>"
+        html = ("<div style='padding:12px 14px;border-radius:10px;background:#F2F3F5;color:#1F2328'>"
+                "<b style='font-size:1.1rem'>Simbología</b>")
+        for n in (1, 2, 3):
+            fondo = TRAMO_COLOR[n] if n == 1 else f"repeating-linear-gradient(135deg,{TRAMO_COLOR[n]} 0 3px,white 3px 6px)"
+            html += fila(cuadro(fondo), f"Tramo {n}")
+        html += fila(cuadro(GRIS_URB), "Urbanizadora trabajando (no utilizable)")
+        html += fila(f"<span style='display:inline-block;width:30px;border-top:3px dashed {AZUL_ORDEN};vertical-align:4px;"
+                     f"margin-right:8px'></span>", "Límite de la primera etapa")
+        html += fila(circulo("1"), "Orden de construcción") + fila(circulo("P"), "Casa piloto")
+        for emp, ancho in (("BI", 22), ("CCP", 44)):
+            logo = _logo(emp)
+            html += fila(f"<img src='{logo}' style='height:22px;width:{ancho}px;object-fit:contain;vertical-align:-6px;"
+                         f"margin-right:8px'>" if logo else icono(f"width:14px;height:14px;background:{EMPRESA_COLOR[emp]}"),
+                         f"Instalación {emp}")
+        html += fila(f"<span style='display:inline-block;width:30px;border-top:5px solid {CAMINO_COLOR};vertical-align:3px;"
+                     f"margin-right:8px'></span>", "Camino alternativo (todo el proyecto)")
+        html += fila(f"<span style='color:{ACCESO_COLOR};font-size:18px;margin-right:8px'>★</span>", "Acceso a la obra")
+        html += fila(icono(f"width:10px;height:10px;border-radius:50%;background:{EXTINTOR_COLOR}"), "Extintor")
+        html += fila(icono(f"width:10px;height:10px;transform:rotate(45deg);background:{ELECTRICO_COLOR}"),
+                     "Punto eléctrico")
+        st.markdown(html + "</div>", unsafe_allow_html=True)
+        st.write("")
+        st.markdown("**Urbanizadora por tramo**")
+        st.markdown(_tabla_html([[t["nombre"], _dm(_f(t["urbanizadora"]["desde"])), _dm(_f(t["urbanizadora"]["hasta"]))]
+                                 for t in info["tramos"]], ["Tramo", "Desde", "Hasta"]), unsafe_allow_html=True)
+        st.write("")
+        st.markdown("**Instalaciones de faena y accesos**")
+        st.markdown(_tabla_html([[i["nombre"], i["ubicacion"], _periodo(i)] for i in info["instalaciones"]],
+                                ["Instalación", "Ubicación", "Fechas"]), unsafe_allow_html=True)
+        st.caption("Extintores y puntos eléctricos: por ahora en cada instalación de faena, de cualquier empresa y en "
+                   "cualquier fecha.")
+    st.markdown("**Secuencia de construcción y casa piloto**")
+    tabla = pd.concat([con_orden, piloto])[["orden", "sitio", "codigo", "superficie", "referencia"]]
+    tabla["orden"] = tabla["orden"].astype(str)
+    tabla["superficie"] = tabla["superficie"].map(_m2)
+    tabla.columns = ["Orden", "Sitio", "Código", "Superficie (m²)", "Referencia"]
+    with st.expander(f"Ver secuencia ({len(tabla)} sitios)"):
+        st.dataframe(tabla, hide_index=True, width="stretch", height=35 * (len(tabla) + 1) + 3)
+    st.caption("Fuente del plano: Loma La Cruz Norte · Sitios y orden de construcción (plano vectorial v3), llevado al "
+               "plano base de la app. Orden de construcción: el del programa V5, con el sitio 3 en el orden 12.")
+
+
 # ---------- estado de la sesión ----------
 ss = st.session_state
 ss.setdefault("frente", "terrazas")
@@ -353,8 +614,11 @@ with st.sidebar:
               on_click=ir_a, args=("fundaciones",))
     st.button("Estado Alcantarillado", type="primary" if ss.frente == "alcantarillado" else "secondary",
               width="stretch", on_click=ir_a, args=("alcantarillado",))
+    st.markdown("### Obra")
+    st.button("Información de obra", type="primary" if ss.frente == "info_obra" else "secondary", width="stretch",
+              on_click=ir_a, args=("info_obra",))
     st.write("")
-    if st.button("✏️ Actualizar estado", width="stretch"):
+    if ss.frente != "info_obra" and st.button("✏️ Actualizar estado", width="stretch"):
         ss.editando = True
     if ss.editando and st.button("← Volver a los planos", width="stretch"):
         ss.editando = False
@@ -363,6 +627,12 @@ with st.sidebar:
         st.caption("Datos guardados en Google Sheets.")
     else:
         st.caption("⚠️ Modo prueba: los estados cargados no se guardan de forma permanente.")
+
+# ---------- hoja Información de obra (aparte de los frentes: no lee la Gantt ni los estados) ----------
+if ss.frente == "info_obra":
+    st.markdown("<h1 style='margin-bottom:0'>Loma La Cruz</h1>", unsafe_allow_html=True)
+    pagina_informacion_obra()
+    st.stop()
 
 MUROS = ss.frente == "muros"
 FUND = ss.frente == "fundaciones"
