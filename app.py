@@ -341,8 +341,6 @@ GRIS_URB = "#8C9199"          # tramo con la urbanizadora trabajando: no utiliza
 AZUL_ORDEN = "#173579"
 EMPRESA_COLOR = {"BI": "#173579", "CCP": "#E07B00"}
 ACCESO_COLOR = "#1E9E57"
-EXTINTOR_COLOR = "#D62828"
-ELECTRICO_COLOR = "#F2B705"
 CAMINO_COLOR = "#F27C00"
 INICIO_LINEA, FIN_LINEA = date(2026, 12, 14), date(2027, 3, 15)
 MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
@@ -436,12 +434,12 @@ def _capas_faena(info: dict, d: date):
         hovertext=[hover(i) for i in acc], hoverinfo="text", showlegend=False))
     # extintores y puntos eléctricos (Fer): por ahora en cada instalación de faena vigente, de cualquier empresa
     capas.append(go.Scatter(
-        x=[i["x"] - 60 for i in ins], y=[i["y"] - 115 for i in ins], mode="markers",
-        marker=dict(size=9, symbol="circle", color=EXTINTOR_COLOR, line=dict(color="white", width=1)),
+        x=[i["x"] - 70 for i in ins], y=[i["y"] - 160 for i in ins], mode="text",
+        text=["🧯"] * len(ins), textfont=dict(size=18),
         hovertext=[f"<b>Extintor</b><br>{i['nombre']} · {i['ubicacion']}" for i in ins], hoverinfo="text", showlegend=False))
     capas.append(go.Scatter(
-        x=[i["x"] + 60 for i in ins], y=[i["y"] - 115 for i in ins], mode="markers",
-        marker=dict(size=10, symbol="diamond", color=ELECTRICO_COLOR, line=dict(color="#5A4500", width=1)),
+        x=[i["x"] + 70 for i in ins], y=[i["y"] - 160 for i in ins], mode="text",
+        text=["⚡"] * len(ins), textfont=dict(size=18),
         hovertext=[f"<b>Punto eléctrico</b><br>{i['nombre']} · {i['ubicacion']}" for i in ins], hoverinfo="text",
         showlegend=False))
     # siempre el mismo número de imágenes: al animar, Plotly mezcla las listas por posición y dejaría logos viejos
@@ -564,9 +562,8 @@ def pagina_informacion_obra():
         html += fila(f"<span style='display:inline-block;width:30px;border-top:5px solid {CAMINO_COLOR};vertical-align:3px;"
                      f"margin-right:8px'></span>", "Camino alternativo (todo el proyecto)")
         html += fila(f"<span style='color:{ACCESO_COLOR};font-size:18px;margin-right:8px'>★</span>", "Acceso a la obra")
-        html += fila(icono(f"width:10px;height:10px;border-radius:50%;background:{EXTINTOR_COLOR}"), "Extintor")
-        html += fila(icono(f"width:10px;height:10px;transform:rotate(45deg);background:{ELECTRICO_COLOR}"),
-                     "Punto eléctrico")
+        html += fila("<span style='font-size:18px;margin-right:8px'>🧯</span>", "Extintor")
+        html += fila("<span style='font-size:18px;margin-right:8px'>⚡</span>", "Punto eléctrico")
         st.markdown(html + "</div>", unsafe_allow_html=True)
         st.write("")
         st.markdown("**Urbanizadora por tramo**")
