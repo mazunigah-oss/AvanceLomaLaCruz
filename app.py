@@ -419,12 +419,9 @@ def _capas_faena(info: dict, d: date):
     ins = [i for i in vig if i["tipo"] == "instalacion"]
     acc = [i for i in vig if i["tipo"] == "acceso"]
     hover = lambda i: f"<b>{i['nombre']}</b><br>{i['ubicacion']} · {_periodo(i)}"
-    # cada instalación con el logo de su empresa (imagen del layout) y su nombre encima; el marcador es solo para
-    # el cuadro al pasar el mouse
+    # cada instalación con el logo de su empresa (imagen del layout); el marcador invisible da el cuadro al pasar el mouse
     capas.append(go.Scatter(
-        x=[i["x"] for i in ins], y=[i["y"] + 85 for i in ins], mode="markers+text",
-        text=[f"<b>{i['nombre']}</b>" for i in ins], textposition="top center",
-        textfont=dict(size=10, color=[EMPRESA_COLOR.get(i["empresa"], "#555") for i in ins]),
+        x=[i["x"] for i in ins], y=[i["y"] for i in ins], mode="markers",   # sin texto en el plano (Fer): el nombre va al pasar el mouse
         marker=dict(size=34, color="rgba(0,0,0,0)"),
         hovertext=[hover(i) for i in ins], hoverinfo="text", showlegend=False))
     for i in ins:
