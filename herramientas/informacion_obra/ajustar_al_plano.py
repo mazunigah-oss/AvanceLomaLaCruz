@@ -5,7 +5,7 @@ parte del plano, no un parche encima). Correr después de build.py.
   deslindes de los sitios y el borde de la plaza.
 - Franja norte del tramo 2 (sobre sitios 12-16) = camino con la forma del PDF, recortado a los sitios (Fer).
 - Camino alternativo: el dibujo de Fer se pega a la línea más cercana del plano (deslindes y contexto) con el camino
-  más corto por la red de líneas, castigando alejarse del dibujo; se pinta como franja de 60 de ancho."""
+  más corto por la red de líneas, castigando alejarse del dibujo; se pinta como franja de 180 de ancho (Fer: el triple, para que se entienda que pasa un camión)."""
 import json, heapq, numpy as np
 from shapely.geometry import Polygon, LineString, Point, MultiLineString, mapping
 from shapely.ops import unary_union, snap, linemerge
@@ -73,6 +73,6 @@ for c in cam['lineas_dibujo']:
     while path[-1] != s: path.append(prev[path[-1]])
     out.append([[round(coords[i][0], 1), round(coords[i][1], 1)] for i in path[::-1]])
 cam['lineas'] = out
-cam['franja'] = anillos(unary_union([LineString(l).buffer(30, cap_style=2, join_style=2) for l in out]))
+cam['franja'] = anillos(unary_union([LineString(l).buffer(90, cap_style=2, join_style=2) for l in out]))
 json.dump(info, open(R+'informacion_obra.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 print([len(t['poligonos']) for t in info['tramos']], len(cam['lineas']), len(cam['franja']))
