@@ -3,9 +3,9 @@ parte del plano, no un parche encima). Correr después de build.py.
 - Calles del plano base = cierre (closing) de sitios + plaza central, menos sitios y plaza.
 - Tramo en calle = (tramo del PDF agrandado 90) ∩ calles  ∪  (tramo del PDF − sitios). Así sus bordes son los
   deslindes de los sitios y el borde de la plaza.
-- Franja norte del tramo 2 (sobre sitios 12-16) = fondo de patio de esos sitios (calza 80-90 % con el PDF).
+- Franja norte del tramo 2 (sobre sitios 12-16) = camino con la forma del PDF, recortado a los sitios (Fer).
 - Camino alternativo: el dibujo de Fer se pega a la línea más cercana del plano (deslindes y contexto) con el camino
-  más corto por la red de líneas, castigando alejarse del dibujo; se pinta como franja de 60 de ancho."""
+  más corto por la red de líneas, castigando alejarse del dibujo; se pinta como franja de 180 de ancho (Fer: el triple, para que se entienda que pasa un camión), siempre dentro del perímetro."""
 import json, heapq, numpy as np
 from shapely.geometry import Polygon, LineString, Point, MultiLineString, mapping
 from shapely.ops import unary_union, snap, linemerge
@@ -32,7 +32,9 @@ for t in info['tramos']:
     for p in t['poligonos_pdf']:
         P = Polygon(p).buffer(0)
         if int(t['tramo']) == 2 and P.intersection(sit).area > 0.5 * P.area:    # franja norte sobre sitios 12-16
-            g = unary_union([fondo[s] for s in range(12, 17)])
+            # Fer (17 dic 2026): es un camino con su propia delimitación (no la del fondo de patio): se usa la forma
+            # del PDF, recortada al terreno de los sitios y pintada bajo las líneas del plano
+            g = P.intersection(sit.buffer(5))
         else:
             g = unary_union([P.buffer(90).intersection(road), P.difference(O.buffer(5))]).buffer(1).buffer(-1)
         partes += anillos(g)
@@ -71,6 +73,22 @@ for c in cam['lineas_dibujo']:
     while path[-1] != s: path.append(prev[path[-1]])
     out.append([[round(coords[i][0], 1), round(coords[i][1], 1)] for i in path[::-1]])
 cam['lineas'] = out
-cam['franja'] = anillos(unary_union([LineString(l).buffer(30, cap_style=2, join_style=2) for l in out]))
+# franja de 180 de ancho siempre DENTRO del perímetro del proyecto (Fer, 18 dic 2026): un tramo sobre el borde
+# exterior se ensancha solo hacia adentro; uno entre sitios queda centrado en el deslinde
+area = unary_union([sit, plaza, road]).buffer(1).buffer(-1)
+borde = area.exterior
+piezas = []
+for l in out:
+    tramos_l = []                       # tramos seguidos de la línea con el mismo tipo (borde exterior o interior)
+    for a, b in zip(l, l[1:]):
+        seg = LineString([a, b])
+        if seg.length < 1: continue
+        en_borde = borde.distance(seg.interpolate(0.5, normalized=True)) < 8
+        if tramos_l and tramos_l[-1][0] == en_borde: tramos_l[-1][1].append(b)
+        else: tramos_l.append((en_borde, [a, b]))
+    for en_borde, pts in tramos_l:
+        piezas.append(LineString(pts).buffer(180 if en_borde else 90, join_style=2, mitre_limit=3)
+                      .intersection(area))
+cam['franja'] = anillos(unary_union(piezas).buffer(1).buffer(-1))
 json.dump(info, open(R+'informacion_obra.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 print([len(t['poligonos']) for t in info['tramos']], len(cam['lineas']), len(cam['franja']))
