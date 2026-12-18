@@ -21,16 +21,18 @@ COLOR = {
     "Listo": "#3BAA5C", "En proceso": "#F2C94C", "No iniciado": "#C9CDD2", "Sin Gantt": "#EEEEEE",
     "Coincide": "#3BAA5C", "Atrasado": "#E0605E", "Adelantado": "#3AAEF0",
 }
-HOY = datetime.now(ZoneInfo("America/Santiago")).date()
+AHORA = datetime.now(ZoneInfo("America/Santiago"))
+HOY = AHORA.date()
 
 
 def viernes(d: date) -> date:
-    """Corte semanal de avance (Fer): el viernes de esa semana o el anterior. Lo cargado entre un viernes y el
-    jueves siguiente cuenta para ese viernes."""
+    """El viernes de esa semana o el anterior."""
     return d - timedelta(days=(d.weekday() - 4) % 7)
 
 
-CORTE_ACTUAL = viernes(HOY)
+# Corte semanal de avance (Fer): cambia el viernes a las 12:00 (hora de Chile). Hasta esa hora la página sigue en el
+# corte del viernes anterior y lo cargado queda con esa fecha; desde las 12:00 pasa al corte de ese viernes.
+CORTE_ACTUAL = viernes((AHORA - timedelta(hours=12)).date())
 
 
 # ---------- datos ----------
@@ -670,7 +672,7 @@ except Exception as e:  # problema de conexión con Google Sheets
              f"Detalle técnico: `{msg[:500]}`")
     st.stop()
 
-# Corte semanal: el avance se mira al viernes de cada semana (lo cargado de viernes a jueves cuenta para ese viernes).
+# Corte semanal: el avance se mira al viernes de cada semana (el corte cambia el viernes a las 12:00).
 if ss.editando:
     corte = CORTE_ACTUAL
 else:
@@ -681,7 +683,8 @@ else:
     corte = st.selectbox(
         f"Estado {TITULO} al corte del viernes", viernes_, index=viernes_.index(CORTE_ACTUAL),
         format_func=lambda d: f"Viernes {fecha_txt(d)}" + (" · corte de esta semana" if d == CORTE_ACTUAL else ""),
-        help="Lo cargado entre un viernes y el jueves siguiente cuenta para el corte de ese viernes.",
+        help="El corte cambia cada viernes a las 12:00: lo cargado desde un viernes a las 12:00 hasta el viernes "
+             "siguiente a las 12:00 cuenta para el corte del primer viernes.",
     )
 if MUROS:
     df = estado_a_fecha(base_muros(), gantt, estados, corte, ["tramo"])
@@ -761,8 +764,7 @@ if ss.editando:
 
     st.caption("Cambia el estado en las celdas que correspondan y presiona **Cargar información**. "
                f"La tabla parte con el estado al corte de esta semana, y lo que cargues queda con fecha de corte "
-               f"**viernes {fecha_txt(CORTE_ACTUAL)}** (todo lo cargado entre ese viernes y el jueves siguiente "
-               "cuenta para esa semana).")
+               f"**viernes {fecha_txt(CORTE_ACTUAL)}** (el corte cambia cada viernes a las 12:00).")
     fecha_cambio = CORTE_ACTUAL
     col_estado = lambda n: st.column_config.SelectboxColumn(n, options=ESTADOS, required=True, width="medium")
     cambios = []
@@ -911,8 +913,8 @@ else:
 with st.expander("Cómo se compara con la carta Gantt"):
     el = "un tramo de muro" if MUROS else "un tramo de alcantarillado" if ALC else "la fundación de una casa" if FUND else "un sitio"
     st.markdown(
-        "- **Corte semanal**: el avance se mira al viernes de cada semana. Lo cargado entre un viernes y el jueves "
-        "siguiente queda con la fecha de ese viernes.\n"
+        "- **Corte semanal**: el avance se mira al viernes de cada semana y el corte cambia el viernes a las 12:00. "
+        "Lo cargado desde un viernes a las 12:00 hasta el viernes siguiente a las 12:00 queda con la fecha del primero.\n"
         f"- **Según Gantt**: al viernes elegido, {el} está *No iniciado* antes de su fecha de inicio, "
         "*En proceso* entre inicio y fin, y *Listo* desde su fecha de fin.\n"
         f"- **Real**: el último estado cargado para {el} con fecha de corte igual o anterior a la elegida.\n"
