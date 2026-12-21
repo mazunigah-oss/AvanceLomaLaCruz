@@ -1,73 +1,73 @@
-"""Drenes de fondo de patio (aguas lluvias) del plano all_rev16.pdf llevados al plano de la app -> data/aguas_lluvias.json.
+"""Red de aguas lluvias (plano all_REV16) llevada al plano de la app -> data/aguas_lluvias.json.
 
-1. Lee los trazos del PDF (pymupdf): las líneas verdes son los deslindes de sitio; el achurado azul (relleno 0,0.5,1)
-   es el dren con su caja de retención; el rojo son colectores y tuberías.
-2. Ajusta una similitud PDF -> plano (ICP de los deslindes verdes contra los bordes de sitio de plano.json).
-3. Agrupa el achurado azul en piezas conectadas: las largas son drenes, las de ~1,3 m son cajas de retención
-   y lo que cae en la calle (estanques, nube de revisión, tubería de descarga) se descarta.
-4. Cada dren se asigna al sitio más cercano y se dibuja sobre el borde de ese sitio, entre los extremos del dren.
-Uso: python3 -I gen_all.py all_rev16.pdf ../../data
+Fuente: all_REV16.dxf (el PDF all_rev16 de la lámina es lo oficial; el DXF es el mismo dibujo y trae las medidas exactas).
+El DXF tiene la planta repetida: la copia de la lámina (X entre 356.000 y 356.450) trae la red completa y la copia
+500 m al este trae los deslindes de sitio (A-AREA-BNDY-OTLN). Se registra la copia de deslindes contra plano.json
+(ICP, similitud) y se aplica a la copia de la lámina corrida 500 m.
+
+Elementos (cada uno con su estado en la app):
+  - dren:      drenaje de fondo de patio (00_S2_All ext_Zanja, rectángulo de 0,41 m de ancho), uno por sitio, con su caja
+  - colector:  tramo de colector (00_All ext_Colector) entre cámaras (00_All ext_Camara) o hasta un estanque,
+               nombrado en el sentido del escurrimiento (de mayor a menor cota de radier)
+  - estanque:  estanque de retención (00_S2_All ext_Zanja, rectángulo de 28,6 x 2,5 m), N°1 a N°4
+  - sumidero:  sumidero doble S3 (00_S2_All ext_Sumidero) con su descarga (00_All ext_Descarga sum) a la cámara
+Uso: python3 -I gen_all.py all_REV16.dxf ../../data
 """
-import json, sys
+import json, re, sys
 from pathlib import Path
 
+import ezdxf
 import numpy as np
-import pymupdf
-from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
-from shapely.geometry import LineString, MultiPoint, Point, Polygon
-from shapely.ops import substring, unary_union
+from shapely.geometry import LineString, Point, Polygon
 
-pdf, data = sys.argv[1], Path(sys.argv[2])
-UNID_M = 24.37   # unidades del plano por metro (mismo factor que alcantarillado)
-GRIS = lambda c: tuple(round(v, 2) for v in (c or ()))
-
-page = pymupdf.open(pdf)[0]
-dibujos = page.get_drawings()
+dxf, data = sys.argv[1], Path(sys.argv[2])
+COPIA = 500.0                                   # la copia con deslindes está 500 m al este de la lámina
+lamina = lambda p: 356000 < p[0] < 356450
+msp = ezdxf.readfile(dxf).modelspace()
 
 
-def polilineas(d):
-    out, cur = [], []
-    for it in d["items"]:
-        if it[0] != "l":
-            continue
-        a, b = (it[1].y, it[1].x), (it[2].y, it[2].x)     # (y, x): la lámina está girada 90°
-        if cur and np.allclose(cur[-1], a):
-            cur.append(b)
-        else:
-            if cur:
-                out.append(cur)
-            cur = [a, b]
-    if cur:
-        out.append(cur)
-    return out
+def mtext(e):
+    t = e.context.mtext.default_content if e.dxftype() == "MULTILEADER" else e.text
+    t = re.sub(r"\\[WC][^;]*;|[{}]", "", t).replace("^J", "\\P")
+    return [s.strip() for s in t.split("\\P")]
+
+
+def flecha(e):
+    """Punto donde apunta la flecha del multileader."""
+    for lr in e.context.leaders:
+        for ll in lr.lines:
+            if ll.vertices:
+                return np.array(ll.vertices[0])[:2]
+    return np.array(e.context.mtext.insert)[:2]
+
+
+# --- registro: deslindes de la copia este contra los bordes de sitio de plano.json ---
+plano = json.loads((data / "plano.json").read_text(encoding="utf-8"))["features"]
+sitios = {f["properties"]["sitio"]: Polygon(f["geometry"]["coordinates"][0]) for f in plano
+          if f["properties"]["elemento"] == "sitio"}
 
 
 def muestrear(lineas, paso):
-    pts = []
+    out = []
     for l in lineas:
         for a, b in zip(l[:-1], l[1:]):
             a, b = np.array(a), np.array(b)
             n = max(1, int(np.linalg.norm(b - a) / paso))
-            pts += [a + (b - a) * t for t in np.linspace(0, 1, n + 1)]
-    return np.array(pts)
+            out += [a + (b - a) * t for t in np.linspace(0, 1, n + 1)]
+    return np.array(out)
 
 
-# --- 1-2. registro PDF -> plano ---
-plano = json.loads((data / "plano.json").read_text(encoding="utf-8"))["features"]
-sitios = {f["properties"]["sitio"]: Polygon(f["geometry"]["coordinates"][0]) for f in plano
-          if f["properties"]["elemento"] == "sitio"}
-A = muestrear([l for d in dibujos if d["type"] == "s" and GRIS(d["color"]) == (0.0, 1.0, 0.0) for l in polilineas(d)], 1.5)
+A = muestrear([[tuple(e.dxf.start)[:2], tuple(e.dxf.end)[:2]] for e in msp.query('LINE[layer=="A-AREA-BNDY-OTLN"]')]
+              + [[(p.x, p.y) for p in e.flattening(0.05)] for e in msp.query('ARC[layer=="A-AREA-BNDY-OTLN"]')], 0.3)
+A -= [COPIA, 0]
 B = muestrear([list(p.exterior.coords) for p in sitios.values()], 8)
 arbol = cKDTree(B)
-lo, hi = np.percentile(A, 1, 0), np.percentile(A, 99, 0)
-blo, bhi = np.percentile(B, 1, 0), np.percentile(B, 99, 0)
+lo, hi, blo, bhi = np.percentile(A, 1, 0), np.percentile(A, 99, 0), np.percentile(B, 1, 0), np.percentile(B, 99, 0)
 s, R = ((bhi - blo) / (hi - lo)).mean(), np.eye(2)
 t = (blo + bhi) / 2 - s * (lo + hi) / 2
 for it in range(80):
-    X = s * A @ R.T + t
-    dist, idx = arbol.query(X)
+    dist, idx = arbol.query(s * A @ R.T + t)
     m = dist < (np.percentile(dist, 70) if it < 30 else min(30, np.percentile(dist, 90)))
     a, b = A[m] - A[m].mean(0), B[idx[m]] - B[idx[m]].mean(0)
     U, S, Vt = np.linalg.svd(a.T @ b)
@@ -75,83 +75,188 @@ for it in range(80):
     s = S.sum() / (a ** 2).sum()
     t = B[idx[m]].mean(0) - s * R @ A[m].mean(0)
 dist, _ = arbol.query(s * A @ R.T + t)
-print(f"registro: escala {s:.4f}, giro {np.degrees(np.arctan2(R[1, 0], R[0, 0])):.2f}°, error mediano {np.median(dist):.1f}")
-T = lambda P: s * np.asarray(P) @ R.T + t
+print(f"registro: {s:.3f} unidades/m, giro {np.degrees(np.arctan2(R[1, 0], R[0, 0])):.2f}°, error mediano {np.median(dist) / s:.2f} m")
+T = lambda P: s * np.asarray(P, float).reshape(-1, 2) @ R.T + t
+xy = lambda P: [[round(float(x), 1), round(float(y), 1)] for x, y in T(P)]
 
-# --- 3. achurado azul ---
-P = T(muestrear([l for d in dibujos if d["type"] == "f" and GRIS(d["fill"]) == (0.0, 0.5, 1.0) for l in polilineas(d)], 1e9))
-pares = cKDTree(P).query_pairs(12, output_type="ndarray")
-n = len(P)
-_, lab = connected_components(coo_matrix((np.ones(len(pares)), (pares[:, 0], pares[:, 1])), shape=(n, n)), directed=False)
+# --- textos de la lámina ---
+etiquetas = [(flecha(e), mtext(e)) for e in msp.query("MULTILEADER") if lamina(e.context.mtext.insert)]
 
-lotes = unary_union(list(sitios.values())).buffer(30)
-drenes, cajas = {}, []
-for c in np.unique(lab):
-    Q = P[lab == c]
-    if len(Q) < 20:
+# --- cámaras ---
+camaras = []
+for e in msp.query('INSERT[layer=="00_All ext_Camara"]'):
+    p = np.array(e.dxf.insert)[:2]
+    if lamina(p):
+        camaras.append({"p": p})
+for p, txt in etiquetas:
+    m = re.match(r"CAMARA INSP\. N°\s*(\w+)( DECANTADORA)?", txt[0])
+    if not m:
         continue
-    largo = np.hypot(*np.ptp(Q, 0))
-    # los drenes van dentro de los sitios, junto al deslinde; lo que cae en la calle (estanques, la nube de revisión
-    # y la tubería de descarga junto al sitio 8) no es dren
-    if np.mean([lotes.contains(Point(q)) for q in Q[::4]]) < 0.95:
+    c = min(camaras, key=lambda c: np.hypot(*(c["p"] - p)))
+    if np.hypot(*(c["p"] - p)) > 2:
         continue
-    if largo < 60:                                   # caja de retención
-        cajas.append(Q.mean(0))
+    c["ci"] = str(int(m.group(1))) + (" decantadora" if m.group(2) else "") if m.group(1).isdigit() else m.group(1)
+    num = lambda k: (re.search(k + r"\s*=\s*([\d.]+)", " ".join(txt)) or [None, None])[1]
+    c["cota_tapa"], c["cota_radier"] = num("CA"), num(r"CRs1?")
+    c["altura"] = num(r"H Total")
+sin = [c for c in camaras if "ci" not in c]
+assert not sin, f"cámaras sin número: {sin}"
+
+# --- estanques ---
+zanjas = [np.array([(p[0], p[1]) for p in e.get_points()]) for e in msp.query('LWPOLYLINE[layer=="00_S2_All ext_Zanja"]')]
+zanjas = [z for z in zanjas if lamina(z[0])]
+lados = lambda z: np.hypot(*np.diff(np.vstack([z, z[:1]]), axis=0).T)
+estanques = [z for z in zanjas if lados(z).min() > 2]
+est = []
+for z in estanques:
+    pol = Polygon(z)
+    n = next(re.search(r"N°(\d)", txt[0]).group(1) for p, txt in etiquetas
+             if txt[0].startswith("ESTANQUE RETENCION") and pol.buffer(1).contains(Point(p)))
+    est.append({"n": n, "pol": pol, "z": z})
+est.sort(key=lambda e: e["n"])
+
+# --- drenes de fondo de patio y cajas ---
+def eje(z):
+    """Línea central de un rectángulo angosto (puede tener un quiebre): une los puntos medios de los lados."""
+    L = lados(z)
+    cortos = [i for i in range(len(z)) if L[i] < 1]
+    i, k = cortos[0], cortos[1]
+    n = len(z)
+    v = np.roll(z, -i, axis=0)
+    k = (k - i) % n
+    c1, c2 = v[1:k + 1], np.vstack([v[0], v[k + 1:][::-1]])
+    assert len(c1) == len(c2), (len(c1), len(c2))
+    return (c1 + c2) / 2
+
+
+def sitio_de(linea):
+    """Sitio que tiene el dren: el que contiene su punto medio o, si cae justo fuera, el de borde más cercano."""
+    p = Point(linea.interpolate(0.5, normalized=True))
+    return next((k for k, v in sitios.items() if v.contains(p)),
+                min(sitios, key=lambda k: sitios[k].exterior.distance(p)))
+
+
+cajas = [Polygon(z).centroid for z in zanjas if lados(z).max() < 1.5]
+drenes = []
+for z in zanjas:
+    if lados(z).min() < 1 and lados(z).max() > 5:
+        c = eje(z)
+        linea = LineString(T(c))
+        caja = min(cajas, key=lambda q: LineString(c).distance(q))
+        drenes.append({"sitio": sitio_de(linea), "largo": round(LineString(c).length, 1), "partes": [xy(c)],
+                       "caja": xy([caja.x, caja.y])[0] if LineString(c).distance(caja) < 3 else None})
+print(len(drenes), "drenes,", len(cajas), "cajas")
+
+# --- colectores ---
+def nodo(p):
+    """Cámara o estanque en el extremo de un tramo."""
+    c = min(camaras, key=lambda c: np.hypot(*(c["p"] - p)))
+    if np.hypot(*(c["p"] - p)) < 1.5:
+        return ("ci", c)
+    e = min(est, key=lambda e: e["pol"].distance(Point(p)))
+    if e["pol"].distance(Point(p)) < 1.5:
+        return ("est", e)
+    return None
+
+
+nombre_nodo = lambda n: f"C.I. {n[1]['ci']}" if n[0] == "ci" else f"Estanque N°{n[1]['n']}"
+cota = lambda n: float(n[1]["cota_radier"] or 0) if n[0] == "ci" else 842.65   # CRs estanque = 842.65 (lámina)
+tuberias = {}   # 01 decantadora -> 18: descarga de caudal controlado (D100) y vertedero de seguridad (D450)
+for p, txt in etiquetas:
+    if txt[0].startswith("TUBERIA DE VERTEDERO"):
+        tuberias["vertedero de seguridad D=450 mm"] = p
+    elif txt[0].startswith("TUBERIA DESCARGA"):
+        tuberias["descarga caudal controlado D=100 mm"] = p
+colectores, vistos = [], {}
+for e in msp.query('LWPOLYLINE[layer=="00_All ext_Colector"]'):
+    P = np.array([(q[0], q[1]) for q in e.get_points()])
+    if not lamina(P[0]) or e.dxf.get("const_width", 0) < 0.15:
         continue
-    # punto a punto al sitio que lo contiene (el dren va por dentro del sitio, junto al deslinde) o, si cae justo
-    # fuera, al de borde más cercano; así se separan los drenes que siguen de un sitio al otro (31-32)
-    por_sitio = {}
-    for q in Q:
-        p = Point(q)
-        k = next((k for k, v in sitios.items() if v.contains(p)), None)
-        if k is None:
-            k = min(sitios, key=lambda k: sitios[k].exterior.distance(p))
-        if sitios[k].exterior.distance(p) < 40:
-            por_sitio.setdefault(k, []).append(q)
-    for k, pts in por_sitio.items():
-        if len(pts) > 40:
-            drenes.setdefault(k, []).extend(pts)
+    a, b = nodo(P[0]), nodo(P[-1])
+    if not a or not b or a[1] is b[1]:
+        continue                                 # flechas de escurrimiento y remates
+    if cota(a) < cota(b):
+        a, b, P = b, a, P[::-1]
+    nombre = f"{nombre_nodo(a)} → {nombre_nodo(b)}"
+    if nombre in vistos:                         # dos tuberías entre las mismas cámaras
+        linea = LineString(P)
+        detalle = min(tuberias, key=lambda k: linea.distance(Point(tuberias[k])))
+        otro = vistos[nombre]
+        otro["detalle"] = next(k for k in tuberias if k != detalle)
+        nombre_ = nombre + f" ({detalle.split(' D=')[0]})"
+        otro["nombre"] = nombre + f" ({otro['detalle'].split(' D=')[0]})"
+        colectores.append({"nombre": nombre_, "detalle": detalle, "largo": round(linea.length, 1), "partes": [xy(P)]})
+        continue
+    d = {"nombre": nombre, "detalle": None, "largo": round(LineString(P).length, 1), "partes": [xy(P)]}
+    vistos[nombre] = d
+    colectores.append(d)
+print(len(colectores), "tramos de colector")
 
-# --- 4. trazo de cada dren sobre el borde de su sitio ---
-salida = []
-for k in sorted(drenes):
-    anillo = sitios[k].exterior
-    L = anillo.length
-    pos = np.sort([anillo.project(Point(q)) for q in drenes[k]])
-    saltos = np.diff(np.r_[pos, pos[0] + L])
-    i = int(np.argmax(saltos))                       # el tramo sin dren es el salto más grande del anillo
-    ini, fin = pos[(i + 1) % len(pos)], pos[i]
-    if fin < ini:                                    # el dren cruza el inicio del anillo
-        linea = list(substring(anillo, ini, L).coords) + list(substring(anillo, 0, fin).coords)[1:]
-    else:
-        linea = list(substring(anillo, ini, fin).coords)
-    # quita los remates cortos que doblan por el deslinde lateral (el dren llega a la esquina con su caja)
-    def giro(a, b, c):
-        u, v = np.subtract(b, a), np.subtract(c, b)
-        return np.degrees(np.arccos(np.clip(u @ v / (np.linalg.norm(u) * np.linalg.norm(v) + 1e-9), -1, 1)))
-    while len(linea) > 2 and np.hypot(*np.subtract(linea[1], linea[0])) < 100 and giro(*linea[:3]) > 40:
-        linea = linea[1:]
-    while len(linea) > 2 and np.hypot(*np.subtract(linea[-1], linea[-2])) < 100 and giro(*linea[-3:]) > 40:
-        linea = linea[:-1]
-    ls = LineString(linea)
-    caja = min(cajas, key=lambda c: ls.distance(Point(c)))
-    if ls.distance(Point(caja)) > 120:
-        caja = None
-    salida.append({"sitio": k, "largo": round(ls.length / UNID_M, 1),
-                   "partes": [[[round(x, 1), round(y, 1)] for x, y in linea]],
-                   "caja": None if caja is None else [round(float(caja[0]), 1), round(float(caja[1]), 1)]})
-    print(k, salida[-1]["largo"], "m", "caja" if caja is not None else "SIN CAJA")
+# --- sumideros dobles con su descarga ---
+ins = np.array([np.array(e.dxf.insert)[:2] for e in msp.query('INSERT[layer=="00_S2_All ext_Sumidero"]')
+                if lamina(e.dxf.insert)])
+grupos, usados = [], set()
+for i in range(len(ins)):
+    if i in usados:
+        continue
+    g = [j for j in range(len(ins)) if j not in usados and np.hypot(*(ins[j] - ins[i])) < 2]
+    usados |= set(g)
+    grupos.append(ins[g].mean(0))
+descargas = [np.array([(q[0], q[1]) for q in e.get_points()]) for e in msp.query('LWPOLYLINE[layer=="00_All ext_Descarga sum"]')
+             if lamina(e.get_points()[0])]
+sumideros = []
+for g in grupos:
+    d = min(descargas, key=lambda P: min(np.hypot(*(P[0] - g)), np.hypot(*(P[-1] - g))))
+    tiene = min(np.hypot(*(d[0] - g)), np.hypot(*(d[-1] - g))) < 1.5
+    if tiene and np.hypot(*(d[0] - g)) > np.hypot(*(d[-1] - g)):
+        d = d[::-1]
+    c = nodo(d[-1]) if tiene else None
+    if c is None:
+        c = ("ci", min(camaras, key=lambda c: np.hypot(*(c["p"] - g))))
+    sumideros.append({"p": g, "ci": c[1]["ci"], "descarga": d if tiene else None})
+sumideros.sort(key=lambda u: (int(re.sub(r"\D", "", u["ci"]) or 0), u["p"][0]))
+print(len(sumideros), "sumideros dobles")
 
-# colectores (rojo) y estanques (contorno azul claro) como referencia, sin estado; sin la simbología de la lámina
-obra = lotes.buffer(400)
-texto = unary_union([sitios[k] for k in (1, 2, 3, 4)]).buffer(150)   # leyenda "Servidumbre estacionamientos de visita"
-dentro = lambda l: obra.contains(Point(l[0])) and not texto.contains(Point(l[0]))
-rojo = [T(l).round(1).tolist() for d in dibujos if GRIS(d.get("fill")) == (1.0, 0.0, 0.0) or GRIS(d.get("color")) == (1.0, 0.0, 0.0)
-        for l in polilineas(d) if dentro(T(l))]
-est = [T(l).round(1).tolist() for d in dibujos if d["type"] == "s" and GRIS(d["color"]) == (0.0, 0.5, 1.0)
-       for l in polilineas(d) if dentro(T(l))]
-json.dump({"fuente": "all_rev16.pdf (proyecto de aguas lluvias, rev 16), llevado al plano de la app con una similitud "
-                     "ajustada a los deslindes de sitio",
-           "drenes": salida, "colectores": rojo, "estanques": est},
-          open(data / "aguas_lluvias.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-print(len(salida), "drenes,", round(sum(d["largo"] for d in salida), 1), "m")
+# --- salida ---
+elementos = []
+drenes.sort(key=lambda d: (d["sitio"], d["partes"][0][0][0]))
+for d in drenes:
+    varios = [x for x in drenes if x["sitio"] == d["sitio"]]
+    suf = "" if len(varios) == 1 else "ab"[varios.index(d)]     # sitio 48: dos drenes
+    elementos.append({"id": f"DREN {d['sitio']}{suf}", "tipo": "dren",
+                      "nombre": f"Dren fondo de patio · Sitio {d['sitio']}" + (f" ({suf})" if suf else ""),
+                      "sitio": d["sitio"], "largo": d["largo"], "partes": d["partes"], "punto": d["caja"]})
+orden = lambda c: [int(x) if x.isdigit() else 0 for x in re.findall(r"\d+", c["nombre"])]
+for c in sorted(colectores, key=orden):
+    ids = re.findall(r"C\.I\. (\d+)( decantadora)?|Estanque N°(\d)", c["nombre"])
+    cod = "-".join((f"{a}D" if b else a) if a else f"E{e}" for a, b, e in ids)
+    if c["detalle"]:
+        cod += "V" if "vertedero" in c["detalle"] else "Q"
+    elementos.append({"id": f"COL {cod}", "tipo": "colector", "nombre": f"Colector {c['nombre']}",
+                      "detalle": c["detalle"], "largo": c["largo"], "partes": c["partes"]})
+for e in est:
+    elementos.append({"id": f"EST {e['n']}", "tipo": "estanque", "nombre": f"Estanque de retención N°{e['n']}",
+                      "detalle": "Drenes de acumulación · 28,6 × 2,5 m · alto 1,74 m",
+                      "largo": round(e["pol"].length / 2 - min(lados(e["z"])), 1),
+                      "partes": [xy(np.vstack([e["z"], e["z"][:1]]))], "poligono": True})
+cuenta = {}
+for u in sumideros:
+    cuenta[u["ci"]] = cuenta.get(u["ci"], 0) + 1
+    k = f"{u['ci'].split()[0]}{'D' if 'decant' in u['ci'] else ''}"
+    sufijo = "" if sum(1 for v in sumideros if v["ci"] == u["ci"]) == 1 else "abcd"[cuenta[u["ci"]] - 1]
+    elementos.append({"id": f"SUM {k}{sufijo}", "tipo": "sumidero", "nombre": f"Sumidero doble S3 → C.I. {u['ci']}",
+                      "largo": round(LineString(u["descarga"]).length, 1) if u["descarga"] is not None else 0,
+                      "partes": [xy(u["descarga"])] if u["descarga"] is not None else [],
+                      "punto": xy(u["p"])[0]})
+ids = [e["id"] for e in elementos]
+assert len(ids) == len(set(ids)), [i for i in ids if ids.count(i) > 1]
+salida = {"fuente": "all_REV16 (proyecto de aguas lluvias rev 16, la lámina del PDF), llevado al plano de la app con una "
+                    "similitud ajustada a los deslindes de sitio",
+          "elementos": elementos,
+          "camaras": [{"ci": c["ci"], "x": xy(c["p"])[0][0], "y": xy(c["p"])[0][1],
+                       "cota_tapa": float(c["cota_tapa"]) if c["cota_tapa"] else None,
+                       "cota_radier": float(c["cota_radier"]) if c["cota_radier"] else None,
+                       "altura": float(c["altura"]) if c["altura"] else None} for c in camaras]}
+(data / "aguas_lluvias.json").write_text(json.dumps(salida, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+for e in elementos:
+    print(e["id"], "|", e["nombre"], "|", e["largo"], "m")
