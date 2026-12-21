@@ -66,3 +66,9 @@ Sin el archivo `.streamlit/secrets.toml` corre en modo prueba (guarda en `data/e
 - Desde el programa V5 (6 dic 2026) la Gantt viene numerada por **orden constructivo**, no por sitio. La equivalencia está en `data/orden_constructivo.csv` (47 casas; el sitio 4 es la casa piloto y no está en el programa).
 - Colores del programa: verde y azul = 100 % (Listo); amarillo y naranjo = 50 % (En proceso).
 - `herramientas/programa_a_estados.py` lee el programa y arma la Gantt y los estados por sitio: terrazas filas 12→23, muros zona casa 26→41, fundaciones 52→62. Fechas: En proceso desde la primera semana marcada y Listo en la semana marcada de la fila final (nunca después del viernes de corte del programa: el V5 del 6 dic 2026 queda en el corte del viernes 4 dic).
+
+## Aguas lluvias (drenes de fondo de patio)
+- Plano: `data/aguas_lluvias.json` = un dren de fondo de patio por sitio (canaleta 0,3×0,3 rellena de gravilla y dren) con su caja de retención, sacados del PDF `all_rev16.pdf` (proyecto de aguas lluvias rev 16) y llevados al plano de la app con una similitud ajustada a los deslindes de sitio. Colectores y estanques de la calle van en gris claro, solo como referencia. Se regenera con `python3 -I herramientas/aguas_lluvias/gen_all.py <all_rev16.pdf> data` (necesita pymupdf, scipy, shapely y numpy).
+- Tienen dren los sitios del borde: 12 a 24, 26 a 36, 47 y 48 (26 drenes, unos 539 m).
+- Gantt: aún sin programa (`data/gantt_aguas_lluvias.csv` vacío). Si la planilla tiene una hoja `gantt_aguas_lluvias` (sitio, inicio, fin), se usa esa.
+- Estados: hoja `estados_aguas_lluvias` (sitio, estado, fecha, registrado, usuario), la crea la app sola al primer uso.
