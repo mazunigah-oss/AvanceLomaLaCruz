@@ -66,3 +66,13 @@ Sin el archivo `.streamlit/secrets.toml` corre en modo prueba (guarda en `data/e
 - Desde el programa V5 (6 dic 2026) la Gantt viene numerada por **orden constructivo**, no por sitio. La equivalencia está en `data/orden_constructivo.csv` (47 casas; el sitio 4 es la casa piloto y no está en el programa).
 - Colores del programa: verde y azul = 100 % (Listo); amarillo y naranjo = 50 % (En proceso).
 - `herramientas/programa_a_estados.py` lee el programa y arma la Gantt y los estados por sitio: terrazas filas 12→23, muros zona casa 26→41, fundaciones 52→62. Fechas: En proceso desde la primera semana marcada y Listo en la semana marcada de la fila final (nunca después del viernes de corte del programa: el V5 del 6 dic 2026 queda en el corte del viernes 4 dic).
+
+## Aguas lluvias
+- Plano: `data/aguas_lluvias.json` = la red de aguas lluvias del plano all_REV16 (la lámina oficial es el PDF; el DXF es el mismo dibujo con las medidas exactas), llevada al plano de la app con una similitud ajustada a los deslindes de sitio. Se regenera con `python3 -I herramientas/aguas_lluvias/gen_all.py <all_REV16.dxf> data` (necesita ezdxf, scipy, shapely y numpy).
+- Elementos, cada uno con su estado y su código:
+  - 27 drenes de fondo de patio (`DREN 12` … `DREN 48b`; canaleta 0,3×0,3 rellena de gravilla y dren, con su caja). Tienen dren los sitios 12 a 24, 26 a 36, 47 y 48 (dos en el 48).
+  - 27 tramos de colector entre cámaras o hasta un estanque, nombrados en el sentido del escurrimiento (`COL 4-5`, `COL 11-E1`; entre la C.I. 1 decantadora y la 18 hay dos tuberías: `COL 1D-18Q` descarga de caudal controlado y `COL 1D-18V` vertedero de seguridad).
+  - 4 estanques de retención (`EST 1` … `EST 4`).
+  - 15 sumideros dobles S3 con su descarga (`SUM 4`, `SUM 14a`…), nombrados por la cámara a la que descargan.
+- Gantt: aún sin programa (`data/gantt_aguas_lluvias.csv` vacío). Si la planilla tiene una hoja `gantt_aguas_lluvias` (elemento, inicio, fin), se usa esa.
+- Estados: hoja `estados_aguas_lluvias` (elemento, estado, fecha, registrado, usuario), la crea la app sola al primer uso.

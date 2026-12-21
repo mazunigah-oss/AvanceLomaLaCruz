@@ -305,3 +305,68 @@ def guardar_estados_alcantarillado(cambios: list[dict], usuario: str = "") -> No
         nuevo = pd.DataFrame(filas, columns=ESTADO_ALC_COLS)
         nuevo.to_csv(local, mode="a", header=not local.exists(), index=False)
     leer_estados_alcantarillado.clear()
+
+
+# ---------- aguas lluvias ----------
+# Red del plano all_REV16: drenes de fondo de patio, tramos de colector, estanques de retención y sumideros.
+# Cada elemento tiene un código, por ejemplo "DREN 12", "COL 4-5", "EST 1" o "SUM 14a".
+# Hojas: gantt_aguas_lluvias (elemento, inicio, fin) opcional; estados_aguas_lluvias (elemento, estado, fecha, registrado, usuario).
+GANTT_ALL_COLS = ["elemento", "inicio", "fin"]
+ESTADO_ALL_COLS = ["elemento", "estado", "fecha", "registrado", "usuario"]
+
+
+def _elemento_all(v) -> str:
+    """Acepta "dren 12", "COL 4-5", "Col  4 - 5", etc."""
+    t = " ".join(str(v).upper().split())
+    return t.replace(" - ", "-")
+
+
+def _limpiar_all(df: pd.DataFrame, columnas: list[str]) -> pd.DataFrame:
+    for c in columnas:
+        if c not in df.columns:
+            df[c] = ""
+    df = df[columnas].copy()
+    df["elemento"] = df["elemento"].map(_elemento_all)
+    df = df[df["elemento"] != ""]
+    for c in ("inicio", "fin", "fecha"):
+        if c in df.columns:
+            df[c] = df[c].map(_fecha)
+    return df
+
+
+@st.cache_data(ttl=60, show_spinner="Cargando datos…")
+def leer_gantt_aguas_lluvias() -> pd.DataFrame:
+    df = pd.DataFrame()
+    if modo_sheets():
+        if any(w.title.strip().lower() == "gantt_aguas_lluvias" for w in _libro().worksheets()):
+            df = _registros(_hoja("gantt_aguas_lluvias", GANTT_ALL_COLS))
+            if not df.empty:
+                df = _limpiar_all(df, GANTT_ALL_COLS).dropna(subset=["inicio", "fin"])
+    if df.empty:  # aún sin programa: data/gantt_aguas_lluvias.csv (vacío por ahora)
+        df = _limpiar_all(pd.read_csv(DATA / "gantt_aguas_lluvias.csv", dtype=str), GANTT_ALL_COLS)
+    return df
+
+
+@st.cache_data(ttl=60, show_spinner="Cargando datos…")
+def leer_estados_aguas_lluvias() -> pd.DataFrame:
+    if modo_sheets():
+        df = _registros(_hoja("estados_aguas_lluvias", ESTADO_ALL_COLS))
+    else:
+        local = DATA / "estados_aguas_lluvias_local.csv"
+        df = pd.read_csv(local, dtype=str) if local.exists() else pd.DataFrame(columns=ESTADO_ALL_COLS)
+    if df.empty:
+        return pd.DataFrame(columns=ESTADO_ALL_COLS)
+    return _limpiar_all(df, ESTADO_ALL_COLS)
+
+
+def guardar_estados_aguas_lluvias(cambios: list[dict], usuario: str = "") -> None:
+    """cambios: [{elemento, estado, fecha(date)}]"""
+    ahora = datetime.now(TZ).strftime("%Y-%m-%d %H:%M")
+    filas = [[c["elemento"], c["estado"], c["fecha"].isoformat(), ahora, usuario] for c in cambios]
+    if modo_sheets():
+        _hoja("estados_aguas_lluvias", ESTADO_ALL_COLS).append_rows(filas, value_input_option="RAW")
+    else:
+        local = DATA / "estados_aguas_lluvias_local.csv"
+        nuevo = pd.DataFrame(filas, columns=ESTADO_ALL_COLS)
+        nuevo.to_csv(local, mode="a", header=not local.exists(), index=False)
+    leer_estados_aguas_lluvias.clear()

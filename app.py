@@ -1,4 +1,5 @@
-"""Loma La Cruz: avance de obra vs carta Gantt (terrazas, muros de contención, fundaciones de casas y alcantarillado)."""
+"""Loma La Cruz: avance de obra vs carta Gantt (terrazas, muros de contención, fundaciones de casas, alcantarillado y
+aguas lluvias)."""
 from __future__ import annotations
 
 import base64
@@ -85,6 +86,21 @@ def base_alcantarillado() -> pd.DataFrame:
     return pd.DataFrame([{"tramo": storage._tramo_alc(t["id"]), "nombre": f"C.I. {t['desde']} → C.I. {t['hasta']}",
                           "ci_desde": t["desde"], "ci_hasta": t["hasta"], "largo": t["largo"]}
                          for t in leer_alcantarillado()["tramos"]])
+
+
+def leer_aguas_lluvias() -> dict:
+    """Red de aguas lluvias del plano all_REV16 llevada a este plano (herramientas/aguas_lluvias/gen_all.py):
+    drenes de fondo de patio, tramos de colector, estanques de retención y sumideros, más las cámaras."""
+    return _json("aguas_lluvias.json")
+
+
+TIPO_ALL = {"dren": "Dren fondo de patio", "colector": "Colector", "estanque": "Estanque de retención",
+            "sumidero": "Sumidero"}
+
+
+def base_aguas_lluvias() -> pd.DataFrame:
+    return pd.DataFrame([{"elemento": storage._elemento_all(e["id"]), "tipo": e["tipo"], "nombre": e["nombre"],
+                          "largo": e["largo"]} for e in leer_aguas_lluvias()["elementos"]])
 
 
 def base_sitios() -> pd.DataFrame:
@@ -305,6 +321,42 @@ def mapa_alcantarillado(df: pd.DataFrame, columna: str, alto: int = 470) -> go.F
             hoverinfo="text", showlegend=False))
 
     return plano(muros=tramos, alto=alto, extra=extra, ancho_lineas=4)
+
+
+def mapa_aguas_lluvias(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
+    """Cada elemento de la red con su color: drenes y colectores como líneas, estanques como rectángulos y sumideros
+    como cuadrados con su descarga; las cámaras como círculos (sin estado)."""
+    red = leer_aguas_lluvias()
+    by = {r.elemento: r for r in df.itertuples()}
+    lineas, puntos = [], []
+    for e in red["elementos"]:
+        r = by[storage._elemento_all(e["id"])]
+        valor = getattr(r, columna)
+        color = COLOR["No iniciado"] if valor == "Sin Gantt" else COLOR.get(valor, "#9AA0A6")
+        texto = (f"<b>{e['nombre']}</b>" + (f"<br>{e['detalle']}" if e.get("detalle") else "")
+                 + (f"<br>{e['largo']:.0f} m" if e["largo"] and e["tipo"] in ("dren", "colector") else "")
+                 + (f"<br>Descarga {e['largo']:.0f} m" if e["largo"] and e["tipo"] == "sumidero" else "")
+                 + _detalle(r, columna))
+        if e["partes"]:
+            lineas.append((e["partes"], color, texto))
+        if e.get("punto"):
+            puntos.append((e["punto"], color, texto, "square" if e["tipo"] == "sumidero" else "square-open"))
+
+    def extra(fig: go.Figure):
+        cams = red["camaras"]
+        fig.add_trace(go.Scatter(
+            x=[c["x"] for c in cams], y=[c["y"] for c in cams], mode="markers",
+            marker=dict(size=7, color="white", line=dict(color="#1F2328", width=1.2)),
+            hovertext=[f"<b>C.I. {c['ci']}</b>" + (f"<br>Cota tapa {c['cota_tapa']:.2f} · radier {c['cota_radier']:.2f}"
+                                                   if c["cota_tapa"] and c["cota_radier"] else "")
+                       + (f"<br>Altura {c['altura']:.2f} m" if c["altura"] else "") for c in cams],
+            hoverinfo="text", showlegend=False))
+        for (x, y), color, texto, simbolo in puntos:
+            fig.add_trace(go.Scatter(x=[x], y=[y], mode="markers", hovertext=[texto], hoverinfo="text", showlegend=False,
+                                     marker=dict(size=8, symbol="square", color=color,
+                                                 line=dict(color="#1F2328", width=1))))
+
+    return plano(muros=lineas, alto=alto, extra=extra, ancho_lineas=4)
 
 
 def mapa_fundaciones(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
@@ -618,6 +670,8 @@ with st.sidebar:
               on_click=ir_a, args=("fundaciones",))
     st.button("Estado Alcantarillado", type="primary" if ss.frente == "alcantarillado" else "secondary",
               width="stretch", on_click=ir_a, args=("alcantarillado",))
+    st.button("Estado Aguas lluvias", type="primary" if ss.frente == "aguas_lluvias" else "secondary",
+              width="stretch", on_click=ir_a, args=("aguas_lluvias",))
     st.markdown("### Obra")
     st.button("Información de obra", type="primary" if ss.frente == "info_obra" else "secondary", width="stretch",
               on_click=ir_a, args=("info_obra",))
@@ -641,8 +695,10 @@ if ss.frente == "info_obra":
 MUROS = ss.frente == "muros"
 FUND = ss.frente == "fundaciones"
 ALC = ss.frente == "alcantarillado"
-POR_TRAMO = MUROS or ALC   # muros y alcantarillado van por tramo; terrazas y fundaciones por sitio
-TITULO = "Muros" if MUROS else "Fundaciones" if FUND else "Alcantarillado" if ALC else "Terrazas"
+ALL = ss.frente == "aguas_lluvias"   # red de aguas lluvias: drenes, colectores, estanques y sumideros
+POR_TRAMO = MUROS or ALC or ALL   # muros, alcantarillado y aguas lluvias van por tramo o elemento; terrazas y fundaciones por sitio
+TITULO = ("Muros" if MUROS else "Fundaciones" if FUND else "Alcantarillado" if ALC else "Aguas lluvias" if ALL
+          else "Terrazas")
 
 # ---------- encabezado ----------
 st.markdown("<h1 style='margin-bottom:0'>Loma La Cruz</h1>", unsafe_allow_html=True)
@@ -657,6 +713,9 @@ try:
     elif ALC:
         gantt = storage.leer_gantt_alcantarillado()
         estados = storage.leer_estados_alcantarillado()
+    elif ALL:
+        gantt = storage.leer_gantt_aguas_lluvias()
+        estados = storage.leer_estados_aguas_lluvias()
     else:
         gantt = gantt_terrazas_por_sitio(storage.leer_gantt())
         estados = estados_terrazas_por_sitio(storage.leer_estados())
@@ -689,6 +748,9 @@ if MUROS:
 elif ALC:
     df = estado_a_fecha(base_alcantarillado(), gantt, estados, corte, ["tramo"])
     mapa = mapa_alcantarillado
+elif ALL:
+    df = estado_a_fecha(base_aguas_lluvias(), gantt, estados, corte, ["elemento"])
+    mapa = mapa_aguas_lluvias
 else:
     df = estado_a_fecha(base_sitios(), gantt, estados, corte, ["sitio"])
     mapa = mapa_fundaciones if FUND else mapa_terrazas
@@ -724,12 +786,28 @@ elif ALC:
     elif len(sin_gantt):
         st.info(f"Alcantarillado: {len(sin_gantt)} tramos no aparecen en el programa (salen grises en el plano según "
                 "Gantt y no cuentan en la comparación): " + ", ".join(sin_gantt["tramo"]) + ".")
+elif ALL:
+    if len(sin_gantt) == len(df):
+        st.info("Aguas lluvias: aún no está cargado el programa (carta Gantt), por eso el plano según Gantt sale gris "
+                "y no hay comparación.")
+    elif len(sin_gantt):
+        st.info(f"Aguas lluvias: {len(sin_gantt)} elementos no aparecen en el programa (salen grises en el plano según "
+                "Gantt y no cuentan en la comparación): " + ", ".join(sin_gantt["elemento"]) + ".")
 elif len(sin_gantt):
     st.info("Sin fechas en la carta Gantt (no cuentan en la comparación): sitio "
             + ", ".join(map(str, sorted(sin_gantt["sitio"]))) + ".")
 
 c1, c2, c3, c4 = st.columns(4)
-if ALC and n_gantt == 0:   # sin programa todavía: se muestra solo el avance real
+if ALL and n_gantt == 0:   # sin programa todavía: se muestra solo el avance real, por tipo de elemento
+    listo = df["real"] == "Listo"
+    cuenta = lambda tipo: f"{int((listo & (df['tipo'] == tipo)).sum())} / {int((df['tipo'] == tipo).sum())}"
+    metros = lambda tipo: f"{df.loc[listo & (df['tipo'] == tipo), 'largo'].sum():,.0f} / {df.loc[df['tipo'] == tipo, 'largo'].sum():,.0f} m".replace(",", ".")
+    c1.metric("Drenes listos (real)", cuenta("dren"), help=f"Metros: {metros('dren')}")
+    c2.metric("Colector listo (real)", metros("colector"), help=f"Tramos: {cuenta('colector')}")
+    c3.metric("Estanques y sumideros listos", f"{cuenta('estanque')} · {cuenta('sumidero')}",
+              help="Estanques de retención · sumideros dobles")
+    c4.metric("Según Gantt", "Sin programa")
+elif ALC and n_gantt == 0:   # sin programa todavía: se muestra solo el avance real
     listo = df["real"] == "Listo"
     c1.metric("Tramos listos (real)", f"{int(listo.sum())} / {len(df)}",
               help="Tramos entre cámaras con el protocolo de rellenos controlados terminado.")
@@ -737,10 +815,10 @@ if ALC and n_gantt == 0:   # sin programa todavía: se muestra solo el avance re
     c3.metric("Tramos en proceso", int((df["real"] == "En proceso").sum()))
     c4.metric("Según Gantt", "Sin programa")
 else:
-    elem = "Tramos de muro listos" if MUROS else "Tramos listos" if ALC else "Fundaciones listas" if FUND else "Sitios con terrazas listas"
+    elem = "Tramos de muro listos" if MUROS else "Tramos listos" if ALC else "Elementos listos" if ALL else "Fundaciones listas" if FUND else "Sitios con terrazas listas"
     a_ = "a" if FUND else "o"
     c1.metric(f"{elem} (real)", f"{listo_real} / {n_gantt}", help="Solo los que tienen fechas en la carta Gantt."
-              + ("" if MUROS or FUND or ALC else " Un sitio está listo cuando su acceso y su living están listos."))
+              + ("" if MUROS or FUND or ALC or ALL else " Un sitio está listo cuando su acceso y su living están listos."))
     c2.metric(f"List{a_}s según Gantt", f"{listo_plan} / {n_gantt}",
               delta=listo_real - listo_plan, delta_color="normal", help="El número de abajo es la diferencia real menos Gantt.")
     c3.metric(f"Atrasad{a_}s", cnt.get("Atrasado", 0))
@@ -777,6 +855,20 @@ if ss.editando:
         for (_, a), (_, e) in zip(actual.iterrows(), editado.iterrows()):
             if a["Estado"] != e["Estado"]:
                 cambios.append({"tramo": a["Tramo"], "estado": e["Estado"], "fecha": fecha_cambio})
+    elif ALL:
+        actual = df[["elemento", "tipo", "nombre", "largo", "real"]].reset_index(drop=True)
+        actual["tipo"] = actual["tipo"].map(TIPO_ALL)
+        actual.columns = ["Código", "Tipo", "Elemento", "Largo (m)", "Estado"]
+        editado = st.data_editor(
+            actual, hide_index=True, width="stretch", height=min(38 * (len(actual) + 1) + 3, 900), key="editor",
+            disabled=["Código", "Tipo", "Elemento", "Largo (m)"],
+            column_config={"Código": st.column_config.TextColumn("Código", width="small"),
+                           "Largo (m)": st.column_config.NumberColumn("Largo (m)", format="%.0f"),
+                           "Estado": col_estado("Estado")},
+        )
+        for (_, a), (_, e) in zip(actual.iterrows(), editado.iterrows()):
+            if a["Estado"] != e["Estado"]:
+                cambios.append({"elemento": a["Código"], "estado": e["Estado"], "fecha": fecha_cambio})
     elif MUROS:
         actual = df.sort_values(["sitio", "tramo"])[["sitio", "muro", "zona", "tramo", "real"]].reset_index(drop=True)
         actual["zona"] = actual["zona"].map({"casa": "Casa", "patio": "Patio"})
@@ -806,10 +898,11 @@ if ss.editando:
                 else:   # terrazas por sitio: el estado se guarda para acceso y living
                     cambios += [{"sitio": int(a["Sitio"]), "terraza": t, "estado": e["Estado"], "fecha": fecha_cambio}
                                 for t in ("acceso", "living")]
-    st.caption(f"**{(len(cambios) // 2) if not (POR_TRAMO or FUND) else len(cambios)}** cambios sin guardar.")
+    st.caption(f"**{(len(cambios) // 2) if not (POR_TRAMO or FUND or ALL) else len(cambios)}** cambios sin guardar.")
     if st.button("Cargar información", type="primary", disabled=not cambios):
         (storage.guardar_estados_muros if MUROS else storage.guardar_estados_fundaciones if FUND
-         else storage.guardar_estados_alcantarillado if ALC else storage.guardar_estados)(cambios)
+         else storage.guardar_estados_alcantarillado if ALC else storage.guardar_estados_aguas_lluvias if ALL
+         else storage.guardar_estados)(cambios)
         ss.pop("editor", None)
         ss.guardado = True
         st.rerun()
@@ -820,7 +913,7 @@ if ss.editando:
 # ---------- vistas ----------
 vista = st.segmented_control("Vista", ["Real vs Gantt", "Diferencias", "Tabla por sitio"], key="vista",
                              label_visibility="collapsed",
-                             format_func=lambda v: "Tabla por tramo" if (ALC and v == "Tabla por sitio") else v)
+                             format_func=lambda v: ("Tabla por tramo" if ALC else "Tabla por elemento" if ALL else v) if v == "Tabla por sitio" else v)
 
 if vista == "Real vs Gantt":
     a, b, c = st.columns([5, 5, 2])
@@ -836,6 +929,9 @@ if vista == "Real vs Gantt":
         if ALC:
             st.caption("Cada línea es un tramo de cañería entre dos cámaras (círculos). La línea gris segmentada es "
                        "el colector existente.")
+        elif ALL:
+            st.caption("Drenes de fondo de patio (borde de los sitios) y colectores (calles) como líneas; estanques de "
+                       "retención como rectángulos; sumideros como cuadrados con su descarga. Los círculos son cámaras.")
         elif MUROS:
             st.caption("El fondo de patio aún no tiene fechas en la Gantt, por eso sale gris en el plano según Gantt.")
         elif not FUND:
@@ -855,6 +951,8 @@ elif vista == "Diferencias":
         simbologia(["Coincide", "Atrasado", "Adelantado", "No iniciado"], cnt)
         if ALC:
             st.caption("Los tramos que no están en el programa salen grises en esta vista.")
+        elif ALL:
+            st.caption("Los elementos que no están en el programa salen grises en esta vista.")
         elif MUROS:
             st.caption("El fondo de patio aún no tiene fechas en la Gantt, por eso sale gris en el plano según Gantt.")
         elif not FUND:
@@ -876,6 +974,22 @@ elif ALC:
     st.dataframe(estilo, width="stretch", hide_index=True, height=min(38 * (len(tabla) + 1) + 3, 1200))
     st.caption("Tramos nombrados por sus cámaras en el sentido del escurrimiento. Real = protocolo de rellenos "
                "controlados.")
+
+elif ALL:
+    st.markdown(f"#### Estado Aguas lluvias por elemento · viernes {fecha_txt(corte)}")
+    tabla = pd.DataFrame({
+        "Código": df["elemento"], "Tipo": df["tipo"].map(TIPO_ALL), "Elemento": df["nombre"],
+        "Largo (m)": df["largo"].round(0).astype(int), "Real": df["real"],
+        "Real desde": [fecha_txt(d) for d in df["desde"]], "Según Gantt": df["plan"],
+        "Gantt": [f"{fecha_txt(i)} → {fecha_txt(f)}" if not pd.isna(i) else "—" for i, f in zip(df["inicio"], df["fin"])],
+        "Comparación": df["comparacion"],
+    }).reset_index(drop=True)
+    estilo = tabla.style.map(
+        lambda v: f"background-color:{COLOR[v]};color:white" if v in ("Atrasado", "Adelantado") else "",
+        subset=["Comparación"])
+    st.dataframe(estilo, width="stretch", hide_index=True, height=min(38 * (len(tabla) + 1) + 3, 1200))
+    st.caption("Plano all_REV16. Largo: del dren, del tramo de colector, del estanque o de la descarga del sumidero. "
+               "Los tramos de colector se nombran por sus cámaras en el sentido del escurrimiento.")
 
 elif not MUROS:
     st.markdown(f"#### Estado {TITULO} por sitio · viernes {fecha_txt(corte)}")
@@ -908,7 +1022,8 @@ else:
                "al sitio de número menor y usan sus fechas de la Gantt.")
 
 with st.expander("Cómo se compara con la carta Gantt"):
-    el = "un tramo de muro" if MUROS else "un tramo de alcantarillado" if ALC else "la fundación de una casa" if FUND else "un sitio"
+    el = ("un tramo de muro" if MUROS else "un tramo de alcantarillado" if ALC else "un elemento de aguas lluvias" if ALL
+          else "la fundación de una casa" if FUND else "un sitio")
     st.markdown(
         "- **Corte semanal**: el avance se mira al viernes de cada semana y el corte cambia el viernes a las 12:00. "
         "Lo cargado desde un viernes a las 12:00 hasta el viernes siguiente a las 12:00 queda con la fecha del primero.\n"
@@ -922,6 +1037,9 @@ with st.expander("Cómo se compara con la carta Gantt"):
            "\n- **Alcantarillado**: cada tramo de cañería entre dos cámaras (plano Urb_ALC_rev15). El estado real sale "
            "del protocolo de rellenos controlados (terminado = *Listo*). El programa asigna una semana a cada tramo: "
            "inicio el lunes y fin el viernes de esa semana." if ALC else
+           "\n- **Aguas lluvias**: la red del plano all_REV16, cada elemento con su estado: drenes de fondo de patio "
+           "(canaleta 0,3×0,3 rellena de gravilla y dren, con su caja), tramos de colector entre cámaras, estanques de "
+           "retención y sumideros dobles con su descarga." if ALL else
            "\n- **Fundaciones**: la Gantt va de *Excavación fundaciones con miniexcavadora* (inicio) a "
            "*Hormigón de fundaciones* (fin)." if FUND else
            "\n- **Terrazas**: se presentan por sitio. El sitio está *Listo* cuando su acceso y su living están listos "
