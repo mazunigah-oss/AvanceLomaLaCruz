@@ -36,6 +36,8 @@ PARTIDAS = {1: ("1.1", "Instalación de faenas"), 2: ("2.1", "Obras previas edif
             14: ("4.11", "Muros de contención")}
 # Confirmado por Fer (16 dic 2026): "CI 57 a CI 42" abarca los tramos sin línea propia desde la C.I. 46
 ABARCA = {"57-42": ["46-47", "47-48", "48-49", "49-50", "52-53", "53-54", "54-55", "55-56", "56-57"]}
+# Colectores de aguas lluvias que el programa no escribe, con la semana dada por Fer (22 dic 2026)
+COLECTORES_FER = {"COL 15-16": 25}
 LINEA_DRENES = "Cámara Especial albañilería"
 LINEA = {4: "Colector PVC", 5: "HDPE", 6: "Tubería HDPE"}
 
@@ -166,6 +168,10 @@ def main(xlsx: str, salida: str):
         p["pct"] = [round(v, 6) for v in p["pct"]]
     if sin_leer:
         sys.exit(f"Filas con X que no se pudieron interpretar: {sin_leer}")
+    ya = {pid for i in partidas[5]["items"] for pid in i["plano"]}
+    partidas[5]["items"] += [
+        {"nombre": e["nombre"].removeprefix("Colector "), "unidad": "m", "cantidad": e["largo"], "plano": [e["id"]],
+         "semanas": [COLECTORES_FER[e["id"]]]} for e in red_all if e["id"] in COLECTORES_FER and e["id"] not in ya]
     partidas[4]["items"] += tramos_intermedios(red_alc, partidas[4]["items"])
     partidas[4]["items"].sort(key=lambda i: i["semanas"])
     for c, ids in ((4, ids_alc), (5, ids_all)):
