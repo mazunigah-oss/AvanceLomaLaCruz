@@ -924,6 +924,7 @@ def pagina_programa_semanal():
 # salen del programa (data/movimiento_tierra.json, que genera herramientas/movimiento_tierra.py).
 AMARILLOS = ("#FFF7D1", "#EDB100")       # de 1 % a 99 %
 SIN_DATO = "Sin dato"
+NARANJO_ADICIONAL = "#F2700F"            # m³ adicionales del sitio: se muestran aparte, no suman al avance
 BLANCO_SIN_DATO = "#FFFFFF"
 
 
@@ -974,7 +975,7 @@ def corte_por_sitio(prog: dict, cargados: pd.DataFrame, corte: date) -> pd.DataF
             real_m3, desde = r.m3 * real / 100, ult.at[r.sitio, "fecha"]
         plan = 100.0 if sem >= x["excavacion"] else 0.0
         filas.append({"sitio": r.sitio, "m3": r.m3, "real": real, "real_m3": real_m3, "desde": desde, "plan": plan,
-                      "plan_m3": r.m3 * plan / 100, "excavacion": x["excavacion"], "relleno": x["relleno"]})
+                      "plan_m3": r.m3 * plan / 100, "adicional": r.adicional_m3 if r.fecha <= corte else 0, "excavacion": x["excavacion"], "relleno": x["relleno"]})
     return pd.DataFrame(filas).astype({"real": float, "real_m3": float})
 
 
@@ -990,6 +991,7 @@ def mapa_movimiento_tierra(df: pd.DataFrame, columna: str, prog: dict, alto: int
             _poligono(fig, f["x"], f["y"], color_calor(getattr(r, columna)), BORDE_SITIO, 0.8,
                       f"<b>Sitio {r.sitio}</b><br>Escarpe y corte: {_num(r.m3)} m³<br>Real: {pct_txt(r.real, SIN_DATO.lower())}"
                       + ("" if pd.isna(r.real) else f" (al {fecha_txt(r.desde)})")
+                      + (f"<br>Adicional: {_num(r.adicional)} m³ a botadero" if columna == "real" and r.adicional else "")
                       + f"<br>Planificado: {pct_txt(r.plan)}<br>Corte programado: semana del {vie(r.excavacion)}"
                       + f"<br>Relleno programado: semana del {vie(r.relleno)}")
 
@@ -1003,6 +1005,30 @@ def mapa_movimiento_tierra(df: pd.DataFrame, columna: str, prog: dict, alto: int
                                  textposition="middle center", textfont=dict(size=10, color="#1F2328"),
                                  hoverinfo="skip", showlegend=False))
 
+        if columna == "real":
+            adicionales(fig)
+
+    def adicionales(fig: go.Figure):
+        # punto naranja con sus m³, al otro lado del número del sitio respecto del centro para que no se pisen
+        numero = {n["sitio"]: n for n in leer_contexto()["numeros"]}
+        xs, ys, textos, hover, lado = [], [], [], [], []
+        for f in leer_plano():
+            r = by[f["sitio"]]
+            if f["elemento"] != "sitio" or not r.adicional:
+                continue
+            n = numero[r.sitio]
+            cx, cy = (min(f["x"]) + max(f["x"])) / 2, (min(f["y"]) + max(f["y"])) / 2
+            # el texto va hacia el lado contrario al número: arriba si el número está abajo; si no, a la derecha
+            arriba = cy - n["y"] > abs(cx - n["x"])
+            lado.append("top center" if arriba else "middle right")
+            xs.append(cx if arriba else cx + 0.4 * (cx - n["x"]))
+            ys.append(cy + 0.15 * (cy - n["y"]))
+            textos.append(f"<b>{_num(r.adicional)}</b>")
+            hover.append(f"<b>Sitio {r.sitio}</b><br>Adicional: {_num(r.adicional)} m³ a botadero<br>No suma al % de corte")
+        fig.add_trace(go.Scatter(x=xs, y=ys, mode="markers+text", text=textos, textposition=lado,
+                                 textfont=dict(size=10, color="#1F2328"), hovertext=hover, hoverinfo="text", showlegend=False,
+                                 marker=dict(size=10, color=NARANJO_ADICIONAL, line=dict(color="white", width=1.2))))
+
     return plano(alto=alto, debajo=sitios, extra=porcentajes)
 
 
@@ -1012,7 +1038,9 @@ def simbologia_calor():
     st.markdown("<div style='padding:12px 14px;border-radius:10px;background:#F2F3F5;color:#1F2328'><b style='font-size:1.1rem'>"
                 "Simbología</b><div style='margin-top:4px'>% de escarpe y corte</div>" + fila(COLOR["Listo"], "Listo (100 %)")
                 + fila(f"linear-gradient(90deg,{AMARILLOS[0]},{AMARILLOS[1]})", "En proceso (menos de 100 %)")
-                + fila(COLOR["No iniciado"], "No iniciado (0 %)") + fila(BLANCO_SIN_DATO, "Sin dato (s/d)") + "</div>", unsafe_allow_html=True)
+                + fila(COLOR["No iniciado"], "No iniciado (0 %)") + fila(BLANCO_SIN_DATO, "Sin dato (s/d)")
+                + f"<div style='margin-top:10px'><span style='display:inline-block;width:12px;height:12px;border-radius:50%;"
+                  f"background:{NARANJO_ADICIONAL};vertical-align:-1px;margin:0 11px 0 3px'></span>m³ adicionales</div></div>", unsafe_allow_html=True)
 
 
 def tabla_comparacion(filas: list[tuple], cabecera: str, totales: list[tuple]):
@@ -1111,6 +1139,7 @@ def pagina_movimiento_tierra():
     vista = st.segmented_control("Vista", ["Real vs Planificado", "Tablas"], default="Real vs Planificado", key="vista_mt",
                                  label_visibility="collapsed") or "Real vs Planificado"
     sin_dato = int(df["real"].isna().sum())
+    extra = df[df["adicional"] > 0]
     if vista == "Real vs Planificado":
         a, b, c = st.columns([5, 5, 2])
         with a:
@@ -1123,7 +1152,9 @@ def pagina_movimiento_tierra():
             st.write("")
             simbologia_calor()
         st.caption("El color de cada sitio mide solo **escarpe y corte**, no los rellenos. Los totales de arriba son de toda "
-                   "la partida, rellenos incluidos.")
+                   "la partida, rellenos incluidos."
+                   + (f" **Punto naranja**: m³ adicionales a botadero, {_num(extra['adicional'].sum())} m³ en {len(extra)} sitios; "
+                      "no suman al % ni a los totales." if len(extra) else ""))
         if sin_dato:
             st.caption(f"{sin_dato} sitios sin dato real a esta fecha: el % de corte por sitio existe desde el "
                        f"{fecha_txt(leer_corte_sitios()['fecha'].min())}.")
@@ -1136,6 +1167,12 @@ def pagina_movimiento_tierra():
                   (_num(round(m3(l, "plan"))) + " m³", m3(l, "plan") / l["m3"])) for l in prog["lineas"]], "Línea",
                 [(f"Total (m³) de {_num(round(total))}", ver_real(_num(round(real))), _num(round(plan))),
                  ("% de avance", ver_real(pct_txt(100 * real / total)), pct_txt(100 * plan / total))])
+            if len(extra):
+                st.markdown("#### Adicionales por sitio (m³)")
+                st.markdown(_tabla_html([[f"Sitio {r.sitio}", f"{_num(r.adicional)} m³"] for r in extra.itertuples()]
+                                        + [["<b>Total adicional</b>", f"<b>{_num(extra['adicional'].sum())} m³</b>"]],
+                                        ["Sitio", "A botadero"]), unsafe_allow_html=True)
+                st.caption("Van aparte: no suman al % de avance ni a los totales de corte.")
         with b:
             st.markdown("#### Escarpe y corte por sitio (m³)")
             m3_sitio = lambda v, p: SIN_DATO if pd.isna(v) else f"{_num(round(v))} m³ · {pct_txt(p)}"
@@ -1146,8 +1183,7 @@ def pagina_movimiento_tierra():
                 [(f"Total (m³) de {_num(geo)}", _num(round(df["real_m3"].sum())) if hay else "—", _num(round(df["plan_m3"].sum()))),
                  ("% de avance", pct_txt(100 * df["real_m3"].sum() / geo) if hay else "—", pct_txt(100 * df["plan_m3"].sum() / geo))])
             st.caption("Solo escarpe y corte, en m³ geométricos (sin esponjamiento); no incluye rellenos.")
-    st.caption("Corte real por sitio: lámina \"Avance y Proyección Corte TERR\" más lo cargado en la app. La lámina no trae fecha; "
-               "se tomó el 18 dic 2026 porque su total de corte (93,2 %) es el del programa a ese viernes. "
+    st.caption("Corte real por sitio: lámina \"Avance y Proyección Corte TERR\" al 18 dic 2026, más lo cargado en la app. "
                "Corte planificado: 100 % al cierre de la semana en que el programa excava el sitio. "
                f"m³ de la partida: {prog['programa']}.")
 
