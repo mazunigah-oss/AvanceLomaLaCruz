@@ -76,14 +76,14 @@ Sin el archivo `.streamlit/secrets.toml` corre en modo prueba (guarda en `data/e
   - 27 tramos de colector entre cámaras o hasta un estanque, nombrados en el sentido del escurrimiento (`COL 4-5`, `COL 11-E1`; entre la C.I. 1 decantadora y la 18 hay dos tuberías: `COL 1D-18Q` descarga de caudal controlado y `COL 1D-18V` vertedero de seguridad).
   - 4 estanques de retención (`EST 1` … `EST 4`).
   - 15 sumideros dobles S3 con su descarga (`SUM 4`, `SUM 14a`…), nombrados por la cámara a la que descargan.
-- Fechas planificadas: `data/gantt_aguas_lluvias.csv`, con los colectores y estanques que tienen semana en el programa de urbanización (lunes de la primera a viernes de la última); lo genera `herramientas/programa_urbanizacion.py`. Drenes y sumideros no vienen en el programa. Si la planilla tiene una hoja `gantt_aguas_lluvias` (elemento, inicio, fin), se usa esa.
+- Fechas planificadas: `data/gantt_aguas_lluvias.csv`, con los colectores, estanques y drenes que tienen semana en el programa de urbanización (lunes de la primera a viernes de la última); lo genera `herramientas/programa_urbanizacion.py`. Los drenes son la línea "Cámara Especial albañilería", repartida según el orden constructivo (`data/orden_constructivo.csv`) en proporción al % de cada semana. Los sumideros no tienen fecha por elemento. Si la planilla tiene una hoja `gantt_aguas_lluvias` (elemento, inicio, fin), se usa esa.
 - Estados: hoja `estados_aguas_lluvias` (elemento, estado, fecha, registrado, usuario), la crea la app sola al primer uso.
 
 ## Programa semanal (solo lo planificado)
 - Hoja "Programa semanal": para la semana elegida muestra, por partida, los metros (o terrazas y estanques) que deben estar completados y en proceso, y la lista de tramos. No usa los estados reales.
 - Datos: `data/programa_urbanizacion.json`. Con cada versión nueva del programa de urbanización se regenera con `python3 -I herramientas/programa_urbanizacion.py <programa.xlsx> data/programa_urbanizacion.json` (necesita openpyxl). Lee solo la hoja `PROGRAMA FLUJO (base)`.
 - Semanas: SEM 23 = lunes 30 nov 2026. Completado = la última semana marcada con X es anterior a la elegida; En proceso = la semana elegida está entre la primera y la última marcada.
-- El programa asigna semana a 37 tramos de aguas servidas (842,63 m de 1.191,5 m); el resto se muestra como "Sin semana en el programa".
+- El programa escribe 37 tramos de aguas servidas. Los 21 intermedios toman la semana del tramo programado al que descargan aguas abajo (regla de Fer; los de C.I. 46 a 57 van con "CI 57 a CI 42", confirmado por él) y salen marcados como "(intermedio)", con su largo del plano. La misma herramienta genera `data/gantt_alcantarillado.csv`.
 
 ## Movimiento de tierra
 - Va antes de Terrazas. El plano muestra por sitio completo (sin acceso, living ni fondo de patio) el % de **escarpe y corte**, no de rellenos, como mapa de calor: verde 100 %, amarillo menos de 100 % (más intenso con más avance), gris 0 %, blanco sin dato.

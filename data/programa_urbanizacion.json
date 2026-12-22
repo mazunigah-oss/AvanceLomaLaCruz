@@ -822,6 +822,61 @@
      ]
     },
     {
+     "nombre": "C.I. 32 → C.I. 33 (intermedio)",
+     "unidad": "m",
+     "cantidad": 16.2,
+     "plano": [
+      "32-33"
+     ],
+     "semanas": [
+      23
+     ]
+    },
+    {
+     "nombre": "C.I. 33 → C.I. 34 (intermedio)",
+     "unidad": "m",
+     "cantidad": 16.5,
+     "plano": [
+      "33-34"
+     ],
+     "semanas": [
+      23
+     ]
+    },
+    {
+     "nombre": "C.I. 34 → C.I. 35 (intermedio)",
+     "unidad": "m",
+     "cantidad": 13.4,
+     "plano": [
+      "34-35"
+     ],
+     "semanas": [
+      23
+     ]
+    },
+    {
+     "nombre": "C.I. 35 → C.I. 36 (intermedio)",
+     "unidad": "m",
+     "cantidad": 5.1,
+     "plano": [
+      "35-36"
+     ],
+     "semanas": [
+      23
+     ]
+    },
+    {
+     "nombre": "C.I. 36 → C.I. 4 (intermedio)",
+     "unidad": "m",
+     "cantidad": 15.7,
+     "plano": [
+      "36-4"
+     ],
+     "semanas": [
+      23
+     ]
+    },
+    {
      "nombre": "C.I. 9 → C.I. 10",
      "unidad": "m",
      "cantidad": 23,
@@ -866,6 +921,39 @@
      ]
     },
     {
+     "nombre": "C.I. 5 → C.I. 7 (intermedio)",
+     "unidad": "m",
+     "cantidad": 16.9,
+     "plano": [
+      "5-7"
+     ],
+     "semanas": [
+      24
+     ]
+    },
+    {
+     "nombre": "C.I. 7 → C.I. 8 (intermedio)",
+     "unidad": "m",
+     "cantidad": 6.8,
+     "plano": [
+      "7-8"
+     ],
+     "semanas": [
+      24
+     ]
+    },
+    {
+     "nombre": "C.I. 8 → C.I. 9 (intermedio)",
+     "unidad": "m",
+     "cantidad": 19.6,
+     "plano": [
+      "8-9"
+     ],
+     "semanas": [
+      24
+     ]
+    },
+    {
      "nombre": "C.I. 45 → C.I. 45B",
      "unidad": "m",
      "cantidad": 33,
@@ -904,6 +992,17 @@
      "cantidad": 42,
      "plano": [
       "28-29"
+     ],
+     "semanas": [
+      25
+     ]
+    },
+    {
+     "nombre": "C.I. 44 → C.I. 45 (intermedio)",
+     "unidad": "m",
+     "cantidad": 32.2,
+     "plano": [
+      "44-45"
      ],
      "semanas": [
       25
@@ -959,6 +1058,105 @@
      "cantidad": 20,
      "plano": [
       "31-32"
+     ],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "C.I. 46 → C.I. 47 (intermedio)",
+     "unidad": "m",
+     "cantidad": 11.1,
+     "plano": [
+      "46-47"
+     ],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "C.I. 47 → C.I. 48 (intermedio)",
+     "unidad": "m",
+     "cantidad": 9.8,
+     "plano": [
+      "47-48"
+     ],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "C.I. 48 → C.I. 49 (intermedio)",
+     "unidad": "m",
+     "cantidad": 5.2,
+     "plano": [
+      "48-49"
+     ],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "C.I. 49 → C.I. 50 (intermedio)",
+     "unidad": "m",
+     "cantidad": 11.9,
+     "plano": [
+      "49-50"
+     ],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "C.I. 52 → C.I. 53 (intermedio)",
+     "unidad": "m",
+     "cantidad": 14.2,
+     "plano": [
+      "52-53"
+     ],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "C.I. 53 → C.I. 54 (intermedio)",
+     "unidad": "m",
+     "cantidad": 23.6,
+     "plano": [
+      "53-54"
+     ],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "C.I. 54 → C.I. 55 (intermedio)",
+     "unidad": "m",
+     "cantidad": 19.8,
+     "plano": [
+      "54-55"
+     ],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "C.I. 55 → C.I. 56 (intermedio)",
+     "unidad": "m",
+     "cantidad": 14.3,
+     "plano": [
+      "55-56"
+     ],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "C.I. 56 → C.I. 57 (intermedio)",
+     "unidad": "m",
+     "cantidad": 16.5,
+     "plano": [
+      "56-57"
      ],
      "semanas": [
       26
@@ -1047,6 +1245,39 @@
      "cantidad": 17,
      "plano": [
       "22-23"
+     ],
+     "semanas": [
+      28
+     ]
+    },
+    {
+     "nombre": "C.I. 17 → C.I. 18 (intermedio)",
+     "unidad": "m",
+     "cantidad": 21.0,
+     "plano": [
+      "17-18"
+     ],
+     "semanas": [
+      28
+     ]
+    },
+    {
+     "nombre": "C.I. 18 → C.I. 19 (intermedio)",
+     "unidad": "m",
+     "cantidad": 37.9,
+     "plano": [
+      "18-19"
+     ],
+     "semanas": [
+      28
+     ]
+    },
+    {
+     "nombre": "C.I. 19 → C.I. 20 (intermedio)",
+     "unidad": "m",
+     "cantidad": 28.7,
+     "plano": [
+      "19-20"
      ],
      "semanas": [
       28
@@ -1537,6 +1768,303 @@
      "plano": [],
      "semanas": [
       30
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 30",
+     "unidad": "m de dren",
+     "cantidad": 25.7,
+     "plano": [
+      "DREN 30"
+     ],
+     "semanas": [
+      30
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 31",
+     "unidad": "m de dren",
+     "cantidad": 18.3,
+     "plano": [
+      "DREN 31"
+     ],
+     "semanas": [
+      30
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 32",
+     "unidad": "m de dren",
+     "cantidad": 22.3,
+     "plano": [
+      "DREN 32"
+     ],
+     "semanas": [
+      30
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 33",
+     "unidad": "m de dren",
+     "cantidad": 15.5,
+     "plano": [
+      "DREN 33"
+     ],
+     "semanas": [
+      30
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 34",
+     "unidad": "m de dren",
+     "cantidad": 15.5,
+     "plano": [
+      "DREN 34"
+     ],
+     "semanas": [
+      31
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 35",
+     "unidad": "m de dren",
+     "cantidad": 15.5,
+     "plano": [
+      "DREN 35"
+     ],
+     "semanas": [
+      31
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 36",
+     "unidad": "m de dren",
+     "cantidad": 15.5,
+     "plano": [
+      "DREN 36"
+     ],
+     "semanas": [
+      31
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 47",
+     "unidad": "m de dren",
+     "cantidad": 22.1,
+     "plano": [
+      "DREN 47"
+     ],
+     "semanas": [
+      31
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 48 (a)",
+     "unidad": "m de dren",
+     "cantidad": 9.1,
+     "plano": [
+      "DREN 48a"
+     ],
+     "semanas": [
+      32
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 48 (b)",
+     "unidad": "m de dren",
+     "cantidad": 15.0,
+     "plano": [
+      "DREN 48b"
+     ],
+     "semanas": [
+      32
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 29",
+     "unidad": "m de dren",
+     "cantidad": 20.7,
+     "plano": [
+      "DREN 29"
+     ],
+     "semanas": [
+      32
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 28",
+     "unidad": "m de dren",
+     "cantidad": 18.3,
+     "plano": [
+      "DREN 28"
+     ],
+     "semanas": [
+      32
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 27",
+     "unidad": "m de dren",
+     "cantidad": 24.1,
+     "plano": [
+      "DREN 27"
+     ],
+     "semanas": [
+      33
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 26",
+     "unidad": "m de dren",
+     "cantidad": 19.9,
+     "plano": [
+      "DREN 26"
+     ],
+     "semanas": [
+      40
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 24",
+     "unidad": "m de dren",
+     "cantidad": 26.9,
+     "plano": [
+      "DREN 24"
+     ],
+     "semanas": [
+      40
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 23",
+     "unidad": "m de dren",
+     "cantidad": 19.6,
+     "plano": [
+      "DREN 23"
+     ],
+     "semanas": [
+      40
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 22",
+     "unidad": "m de dren",
+     "cantidad": 19.3,
+     "plano": [
+      "DREN 22"
+     ],
+     "semanas": [
+      40
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 21",
+     "unidad": "m de dren",
+     "cantidad": 25.2,
+     "plano": [
+      "DREN 21"
+     ],
+     "semanas": [
+      41
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 17",
+     "unidad": "m de dren",
+     "cantidad": 19.9,
+     "plano": [
+      "DREN 17"
+     ],
+     "semanas": [
+      41
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 18",
+     "unidad": "m de dren",
+     "cantidad": 18.3,
+     "plano": [
+      "DREN 18"
+     ],
+     "semanas": [
+      41
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 19",
+     "unidad": "m de dren",
+     "cantidad": 18.3,
+     "plano": [
+      "DREN 19"
+     ],
+     "semanas": [
+      41
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 20",
+     "unidad": "m de dren",
+     "cantidad": 18.3,
+     "plano": [
+      "DREN 20"
+     ],
+     "semanas": [
+      42
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 16",
+     "unidad": "m de dren",
+     "cantidad": 11.3,
+     "plano": [
+      "DREN 16"
+     ],
+     "semanas": [
+      42
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 15",
+     "unidad": "m de dren",
+     "cantidad": 18.3,
+     "plano": [
+      "DREN 15"
+     ],
+     "semanas": [
+      42
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 14",
+     "unidad": "m de dren",
+     "cantidad": 18.3,
+     "plano": [
+      "DREN 14"
+     ],
+     "semanas": [
+      42
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 12",
+     "unidad": "m de dren",
+     "cantidad": 17.0,
+     "plano": [
+      "DREN 12"
+     ],
+     "semanas": [
+      43
+     ]
+    },
+    {
+     "nombre": "Dren fondo de patio · Sitio 13",
+     "unidad": "m de dren",
+     "cantidad": 16.1,
+     "plano": [
+      "DREN 13"
+     ],
+     "semanas": [
+      43
      ]
     },
     {
