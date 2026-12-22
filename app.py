@@ -645,6 +645,182 @@ def pagina_informacion_obra():
                "plano base de la app. Orden de construcción: el del programa V5, con el sitio 3 en el orden 12.")
 
 
+# ---------- hoja Programa semanal ----------
+# Solo lo planificado del programa de urbanización (data/programa_urbanizacion.json, que sale de
+# herramientas/programa_urbanizacion.py): para la semana elegida, qué tramos de cada partida deben estar completados y
+# cuáles en proceso, y cuántos metros suman. No lee estados reales.
+SIN_SEMANA = "Sin semana en el programa"
+COLOR[SIN_SEMANA] = "#7C8798"
+UNIDAD_PLURAL = {"m": "m", "terraza": "terrazas", "estanque": "estanques"}
+
+
+def _num(v: float) -> str:
+    """Con coma decimal y sin decimales sobrantes: 1.191,5 · 352 · 2,63"""
+    return f"{v:,.2f}".rstrip("0").rstrip(".").translate(str.maketrans(",.", ".,"))
+
+
+def lunes_de(prog: dict, semana: int) -> date:
+    return date.fromisoformat(prog["lunes_semana_1"]) + timedelta(days=7 * (semana - 1))
+
+
+def estado_programado(semanas: list[int], semana: int) -> str:
+    """Completado si su última semana marcada ya pasó; en proceso desde la primera hasta la última, ambas incluidas."""
+    return "Listo" if semanas[-1] < semana else "En proceso" if semanas[0] <= semana else "No iniciado"
+
+
+def items_programa(partida: dict, semana: int) -> pd.DataFrame:
+    return pd.DataFrame([{**i, "inicio": i["semanas"][0], "fin": i["semanas"][-1],
+                          "estado": estado_programado(i["semanas"], semana)} for i in partida["items"]],
+                        columns=["nombre", "unidad", "cantidad", "plano", "semanas", "inicio", "fin", "estado"])
+
+
+def mapa_programa(partida: dict, items: pd.DataFrame, alto: int = 520) -> go.Figure | None:
+    """Tramos de la partida sobre el plano. Solo hay trazado de aguas servidas y aguas lluvias."""
+    if partida["item"] == "4.1":
+        red = leer_alcantarillado()
+        trazos = [(storage._tramo_alc(t["id"]), f"C.I. {t['desde']} → C.I. {t['hasta']}", t["largo"], t["partes"])
+                  for t in red["tramos"]]
+    elif partida["item"] == "4.2":
+        red = leer_aguas_lluvias()
+        trazos = [(e["id"], e["nombre"], e["largo"], e["partes"]) for e in red["elementos"]
+                  if e["tipo"] in ("colector", "estanque")]
+    else:
+        return None
+    by = {pid: r for r in items.itertuples() for pid in r.plano}
+    lineas = []
+    for pid, nombre, largo, partes in trazos:
+        r = by.get(pid)
+        if r is None:
+            lineas.append((partes, COLOR[SIN_SEMANA], f"<b>{nombre}</b><br>{_num(largo)} m en el plano<br>{SIN_SEMANA}"))
+        else:
+            medida = f"{_num(r.cantidad)} m" if r.unidad == "m" else "Estanque"
+            lineas.append((partes, COLOR[r.estado], f"<b>{r.nombre}</b><br>{medida}<br>{_semanas_txt(r)}"
+                                                    f"<br><b>{NOMBRE_PROG[r.estado]}</b>"))
+
+    def extra(fig: go.Figure):
+        cams = red["camaras"]
+        fig.add_trace(go.Scatter(x=[c["x"] for c in cams], y=[c["y"] for c in cams], mode="markers",
+                                 marker=dict(size=6, color="white", line=dict(color="#1F2328", width=1)),
+                                 hovertext=[f"<b>C.I. {c['ci']}</b>" for c in cams], hoverinfo="text", showlegend=False))
+
+    return plano(muros=lineas, alto=alto, extra=extra, ancho_lineas=5)
+
+
+NOMBRE_PROG = {"Listo": "Completado", "En proceso": "En proceso", "No iniciado": "Por iniciar"}
+
+
+def _semanas_txt(r) -> str:
+    return f"SEM {r.inicio}" if r.inicio == r.fin else f"SEM {r.inicio} a {r.fin}"
+
+
+def pagina_programa_semanal():
+    prog = _json("programa_urbanizacion.json")
+    st.subheader("Programa semanal de urbanización")
+    n = prog["semanas"]
+    actual = min(max((HOY - lunes_de(prog, 1)).days // 7 + 1, 1), n)
+
+    def rotulo(s: int) -> str:
+        lun = lunes_de(prog, s)
+        return f"SEM {s} · {_dm(lun)} al {fecha_txt(lun + timedelta(days=4))}" + (" · esta semana" if s == actual else "")
+
+    semana = st.selectbox("Semana del programa", range(1, n + 1), index=actual - 1, format_func=rotulo)
+    vie = _dm(lunes_de(prog, semana) + timedelta(days=4))
+    st.caption(f"Solo lo planificado (no incluye avance real). **Completado**: su última semana en el programa es anterior a "
+               f"la SEM {semana}. **En proceso**: tiene trabajo programado en la SEM {semana}, y se cuenta su largo completo.")
+
+    # resumen: una fila por partida y unidad
+    filas = []
+    for p in prog["partidas"]:
+        it = items_programa(p, semana)
+        pct = 100 * sum(p["pct"][:semana])
+        for u in (list(dict.fromkeys(it["unidad"])) or [None]):
+            g = it[it["unidad"] == u]
+            suma = lambda f: float(g.loc[f, "cantidad"].sum()) if u else None
+            filas.append({"Ítem": p["item"], "Partida": p["nombre"] + (" (estanques)" if u == "estanque" else ""),
+                          "Unidad": UNIDAD_PLURAL.get(u, "sin tramos"), "Completado": suma(g["estado"] == "Listo"),
+                          "En proceso": suma(g["estado"] == "En proceso"),
+                          f"Listo al vie {vie}": suma(g["fin"] <= semana), "Total con tramos": suma(g["fin"] > 0),
+                          "% programado": None if u == "estanque" else pct})
+    resumen = pd.DataFrame(filas)
+    cant = [c for c in resumen.columns if c not in ("Ítem", "Partida", "Unidad", "% programado")]
+    pct_txt = lambda v: f"{v:.1f} %".replace(".", ",")
+    celda = lambda c, v: "—" if pd.isna(v) else _num(v) if c in cant else pct_txt(v) if c == "% programado" else v
+    alin = lambda c: f"text-align:{'left' if c in ('Ítem', 'Partida', 'Unidad') else 'right'};padding:5px 10px"
+    st.markdown(
+        "<table style='width:100%;border-collapse:collapse;font-size:0.9rem'><tr>"
+        + "".join(f"<th style='{alin(c)};border-bottom:1px solid #D0D4DA'>{c}</th>" for c in resumen.columns) + "</tr>"
+        + "".join("<tr>" + "".join(f"<td style='{alin(c)};border-bottom:1px solid #EEF0F2'>{celda(c, r[c])}</td>"
+                                   for c in resumen.columns) + "</tr>" for r in resumen.to_dict("records"))
+        + "</table>", unsafe_allow_html=True)
+    st.caption(f"% programado: avance acumulado de la partida al cierre de la SEM {semana}, ponderado por monto. Las partidas "
+               "\"sin tramos\" solo tienen ese porcentaje en el programa (gas viene con cantidad 0). En electricidad, alumbrado, telecomunicaciones, "
+               "citofonía y pavimentación los metros son de calle (PK), no de ducto ni de solera.")
+
+    # detalle de una partida
+    con_tramos = [p for p in prog["partidas"] if p["items"]]
+    nombre = st.pills("Ver los tramos de", [p["nombre"] for p in con_tramos], default="Aguas servidas",
+                      key="partida_programa") or "Aguas servidas"
+    p = next(x for x in con_tramos if x["nombre"] == nombre)
+    it = items_programa(p, semana)
+    st.markdown(f"#### {p['nombre']} · SEM {semana}")
+    for u in dict.fromkeys(it["unidad"]):
+        g = it[it["unidad"] == u]
+        txt = lambda f: f"{_num(g.loc[f, 'cantidad'].sum())} {UNIDAD_PLURAL[u]}"
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Completado", txt(g["estado"] == "Listo"))
+        c2.metric("En proceso", txt(g["estado"] == "En proceso"))
+        c3.metric(f"Listo al viernes {vie}", txt(g["fin"] <= semana), help="Completado más lo que termina esta semana.")
+        c4.metric("Por iniciar", txt(g["estado"] == "No iniciado"))
+
+    lin = p["linea"]
+    if lin:
+        metros = it.loc[it["unidad"] == "m", "cantidad"].sum()
+        nota = (f"Contraste: según el % de la línea \"{lin['nombre']}\" ({_num(lin['cantidad'])} m), al cierre de la SEM "
+                f"{semana} van {_num(round(lin['cantidad'] * sum(lin['pct'][:semana]), 1))} m.")
+        falta = round(lin["cantidad"] - metros, 2)
+        if falta > 0.5:
+            nota += f" El programa no asigna semana a {_num(falta)} m de esa línea, que no están en los totales de arriba."
+        st.info(nota)
+
+    mapa = mapa_programa(p, it)
+    if mapa:
+        a, c = st.columns([8, 2])
+        a.plotly_chart(mapa, width="stretch", key="m_programa")
+        with c:
+            en_plano = {pid for ids in it["plano"] for pid in ids}
+            leyenda = [("Listo", "Completado"), ("En proceso", "En proceso"), ("No iniciado", "Por iniciar"), (SIN_SEMANA, SIN_SEMANA)]
+            st.markdown("<div style='padding:12px 14px;border-radius:10px;background:#F2F3F5;color:#1F2328'><b>Simbología</b>"
+                        + "".join(f"<div style='margin-top:10px'><span style='display:inline-block;width:18px;height:18px;border-radius:"
+                                  f"4px;background:{COLOR[e]};vertical-align:-4px;margin-right:8px'></span>{t}</div>" for e, t in leyenda)
+                        + "</div>", unsafe_allow_html=True)
+            if p["item"] == "4.1":
+                fuera = [t for t in leer_alcantarillado()["tramos"] if storage._tramo_alc(t["id"]) not in en_plano]
+                with st.expander(f"{len(fuera)} tramos sin semana"):
+                    st.dataframe(pd.DataFrame([{"Tramo": f"C.I. {t['desde']} → {t['hasta']}", "m (plano)": _num(t["largo"])}
+                                               for t in fuera]), hide_index=True, width="stretch")
+
+    def tabla(estado: str):
+        g = it[it["estado"] == estado]
+        st.markdown(f"**{NOMBRE_PROG[estado]}** ({len(g)})")
+        if g.empty:
+            st.caption("Ninguno en esta semana.")
+            return
+        st.dataframe(pd.DataFrame({
+            "Tramo": g["nombre"], "Cantidad": [f"{_num(r.cantidad)} {r.unidad}" for r in g.itertuples()],
+            "Semanas": [_semanas_txt(r) for r in g.itertuples()],
+            "Listo el": [_dm(lunes_de(prog, r.fin) + timedelta(days=4)) for r in g.itertuples()]}),
+            hide_index=True, width="stretch", height=35 * (len(g) + 1) + 3)
+
+    a, b = st.columns(2)
+    with a:
+        tabla("En proceso")
+    with b:
+        tabla("Listo")
+    with st.expander("Por iniciar"):
+        tabla("No iniciado")
+    st.caption(f"Fuente: {prog['programa']}, hoja PROGRAMA FLUJO (base).")
+
+
 # ---------- estado de la sesión ----------
 ss = st.session_state
 ss.setdefault("frente", "terrazas")
@@ -675,8 +851,10 @@ with st.sidebar:
     st.markdown("### Obra")
     st.button("Información de obra", type="primary" if ss.frente == "info_obra" else "secondary", width="stretch",
               on_click=ir_a, args=("info_obra",))
+    st.button("Programa semanal", type="primary" if ss.frente == "programa" else "secondary", width="stretch",
+              on_click=ir_a, args=("programa",))
     st.write("")
-    if ss.frente != "info_obra" and st.button("✏️ Actualizar estado", width="stretch"):
+    if ss.frente not in ("info_obra", "programa") and st.button("✏️ Actualizar estado", width="stretch"):
         ss.editando = True
     if ss.editando and st.button("← Volver a los planos", width="stretch"):
         ss.editando = False
@@ -690,6 +868,12 @@ with st.sidebar:
 if ss.frente == "info_obra":
     st.markdown("<h1 style='margin-bottom:0'>Loma La Cruz</h1>", unsafe_allow_html=True)
     pagina_informacion_obra()
+    st.stop()
+
+# ---------- hoja Programa semanal (solo lo planificado) ----------
+if ss.frente == "programa":
+    st.markdown("<h1 style='margin-bottom:0'>Loma La Cruz</h1>", unsafe_allow_html=True)
+    pagina_programa_semanal()
     st.stop()
 
 MUROS = ss.frente == "muros"
