@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import math
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -1032,18 +1033,19 @@ def mapa_movimiento_tierra(df: pd.DataFrame, columna: str, prog: dict, alto: int
     return plano(alto=alto, debajo=sitios, extra=porcentajes)
 
 
-def simbologia_calor():
+def simbologia_calor(titulo: str = "% de escarpe y corte", adicionales: bool = True):
     fila = lambda fondo, t: (f"<div style='margin-top:10px'><span style='display:inline-block;width:18px;height:18px;border-radius:"
                              f"4px;background:{fondo};border:1px solid #B8BDC4;vertical-align:-4px;margin-right:8px'></span>{t}</div>")
     st.markdown("<div style='padding:12px 14px;border-radius:10px;background:#F2F3F5;color:#1F2328'><b style='font-size:1.1rem'>"
-                "Simbología</b><div style='margin-top:4px'>% de escarpe y corte</div>" + fila(COLOR["Listo"], "Listo (100 %)")
+                f"Simbología</b><div style='margin-top:4px'>{titulo}</div>" + fila(COLOR["Listo"], "Listo (100 %)")
                 + fila(f"linear-gradient(90deg,{AMARILLOS[0]},{AMARILLOS[1]})", "En proceso (menos de 100 %)")
                 + fila(COLOR["No iniciado"], "No iniciado (0 %)") + fila(BLANCO_SIN_DATO, "Sin dato (s/d)")
-                + f"<div style='margin-top:10px'><span style='display:inline-block;width:12px;height:12px;border-radius:50%;"
-                  f"background:{NARANJO_ADICIONAL};vertical-align:-1px;margin:0 11px 0 3px'></span>m³ adicionales</div></div>", unsafe_allow_html=True)
+                + (f"<div style='margin-top:10px'><span style='display:inline-block;width:12px;height:12px;border-radius:50%;"
+                  f"background:{NARANJO_ADICIONAL};vertical-align:-1px;margin:0 11px 0 3px'></span>m³ adicionales</div>" if adicionales else "") + "</div>", unsafe_allow_html=True)
 
 
-def tabla_comparacion(filas: list[tuple], cabecera: str, totales: list[tuple]):
+def tabla_comparacion(filas: list[tuple], cabecera: str, totales: list[tuple],
+                      columnas: tuple[str, str] = ("Real", "Planificado")):
     """Elemento | Real | Planificado, con los totales siempre a la vista al pie. Cada celda es (texto, avance 0 a 1):
     verde claro si está completa y amarillo claro si va en proceso."""
     borde = "border:0;border-bottom:1px solid #E3E6EA;padding:5px 12px"
@@ -1059,8 +1061,8 @@ def tabla_comparacion(filas: list[tuple], cabecera: str, totales: list[tuple]):
     st.markdown(
         "<div style='max-height:640px;overflow:auto;border:1px solid #D0D4DA;border-radius:8px'>"
         "<table style='width:100%;border-collapse:separate;border-spacing:0;margin:0;font-size:0.92rem'>"
-        f"<thead><tr><th style='{cab};text-align:left'>{cabecera}</th><th style='{cab};text-align:right'>Real</th>"
-        f"<th style='{cab};text-align:right'>Planificado</th></tr></thead><tbody>"
+        f"<thead><tr><th style='{cab};text-align:left'>{cabecera}</th><th style='{cab};text-align:right'>{columnas[0]}</th>"
+        f"<th style='{cab};text-align:right'>{columnas[1]}</th></tr></thead><tbody>"
         + "".join(f"<tr><td style='{borde}'>{n}</td>{celda(*r)}{celda(*p)}</tr>" for n, r, p in filas)
         + "</tbody><tfoot style='position:sticky;bottom:0'>"
         + "".join(f"<tr><td style='{pie}'>{n}</td><td style='{pie};text-align:right'>{r}</td>"
@@ -1188,6 +1190,189 @@ def pagina_movimiento_tierra():
                f"m³ de la partida: {prog['programa']}.")
 
 
+# ---------- hoja Pavimento ----------
+# La pavimentación aún no se ejecuta: lo que hay es el corte de las calles (Fer, 22 dic 2026). El plano pinta el % de
+# corte de cada tramo como en Movimiento de tierra y la partida completa queda "En proceso". El real parte de la lámina
+# "Avance y Proyección Corte PAV" (data/corte_pavimento.csv) y se actualiza con lo que se cargue en la app. Este corte
+# es la línea 12.1 del programa: no está dentro de los m³ de Movimiento de tierra, que son los de los sitios.
+def leer_corte_pavimento() -> pd.DataFrame:
+    df = pd.read_csv(DATA_DIR / "corte_pavimento.csv")
+    df["fecha"] = pd.to_datetime(df["fecha"]).dt.date
+    return df
+
+
+def semanas_pavimento() -> tuple[dict[str, list[int]], str]:
+    """Semanas en que el programa pavimenta cada tramo (los que nombra) y nombre del programa."""
+    prog = _json("programa_urbanizacion.json")
+    partida = next(p for p in prog["partidas"] if p["nombre"] == "Pavimentación")
+    out = {}
+    for i in partida["items"]:
+        calle, a, b = re.fullmatch(r"(.+), PK (\d+) a (\d+)", i["nombre"]).groups()
+        if calle != "Calle Principal":
+            out[calle] = i["semanas"]
+            continue
+        a, b = sorted((int(a), int(b)))
+        out.update({f"PK {k}-{k + 20}": i["semanas"] for k in range(a, b, 20)})
+    return out, prog["programa"]
+
+
+def corte_por_tramo(cargados: pd.DataFrame, corte: date) -> pd.DataFrame:
+    """Corte de cada tramo en % y m³ geométricos: el último dato a la fecha, sea de la lámina o cargado en la app."""
+    ult = cargados[cargados["fecha"] <= corte].sort_values(["fecha", "registrado"]).groupby("tramo").tail(1).set_index("tramo")
+    nombres = {t["id"]: t["nombre"] for t in _json("pavimento.json")["tramos"]}
+    semanas, _ = semanas_pavimento()
+    filas = []
+    for r in leer_corte_pavimento().itertuples():
+        real, real_m3, desde, clave = None, None, None, r.tramo.upper()
+        if r.fecha <= corte:
+            real, real_m3, desde = r.avance_pct, r.a_botadero_m3 / ESPONJAMIENTO, r.fecha
+        if clave in ult.index and ult.at[clave, "fecha"] >= r.fecha:
+            real = float(ult.at[clave, "porcentaje"])
+            real_m3, desde = r.geometrico_m3 * real / 100, ult.at[clave, "fecha"]
+        filas.append({"tramo": r.tramo, "nombre": nombres[r.tramo], "m3": r.geometrico_m3, "real": real,
+                      "real_m3": real_m3, "desde": desde, "semanas": semanas.get(r.tramo)})
+    return pd.DataFrame(filas).astype({"real": float, "real_m3": float})
+
+
+def mapa_pavimento(df: pd.DataFrame, columna: str, prog: dict, sem: int, alto: int = 520) -> go.Figure:
+    """columna: "real" (corte ejecutado) o "plan" (pavimentación según el programa)."""
+    by = {r.tramo: r for r in df.itertuples()}
+    tramos = _json("pavimento.json")["tramos"]
+
+    def color(r) -> str:
+        if columna == "real":
+            return color_calor(r.real)
+        return COLOR[estado_programado(r.semanas, sem)] if r.semanas else BLANCO_SIN_DATO
+
+    def calles(fig: go.Figure):
+        for t in tramos:
+            r = by[t["id"]]
+            texto = (f"<b>{r.nombre}</b><br>Corte: {_num(r.m3)} m³<br>Corte real: {pct_txt(r.real, SIN_DATO.lower())}"
+                     + ("" if pd.isna(r.real) else f" (al {fecha_txt(r.desde)})")
+                     + f"<br>Pavimentación planificada: {semanas_pav_txt(r.semanas, prog)}")
+            for p in t["poligonos"]:
+                _poligono(fig, [q[0] for q in p], [q[1] for q in p], color(r), BORDE_SITIO, 0.8, texto)
+
+    def textos(fig: go.Figure):
+        filas = []
+        for t in tramos:
+            r, corto = by[t["id"]], t["id"].replace("Pasaje ", "P")
+            falta = columna == "real" and r.real < 100       # el 100 % ya lo dice el verde
+            nombre = "" if t["id"].startswith("PK") else f"<b>{corto}</b>"     # el PK va al pasar el mouse: no cabe en 20 m
+            if falta or nombre:
+                filas.append((*t["centro"], "<br>".join(x for x in (nombre, f"{r.real:.0f} %" if falta else "") if x)))
+        fig.add_trace(go.Scatter(x=[f[0] for f in filas], y=[f[1] for f in filas], mode="text", text=[f[2] for f in filas],
+                                 textfont=dict(size=10, color="#1F2328"), hoverinfo="skip", showlegend=False))
+
+    return plano(alto=alto, debajo=calles, extra=textos)
+
+
+def semanas_pav_txt(semanas: list[int] | None, prog: dict) -> str:
+    if not semanas:
+        return "sin semana en el programa"
+    return f"{fecha_txt(lunes_de(prog, semanas[0]))} → {fecha_txt(lunes_de(prog, semanas[-1]) + timedelta(days=4))}"
+
+
+def editar_pavimento(df: pd.DataFrame):
+    st.subheader("Actualizar Pavimento")
+    clave = st.secrets.get("clave_edicion", "") if storage.modo_sheets() else ""
+    if clave and not ss.autorizado:
+        pw = st.text_input("Clave para cargar información", type="password")
+        if pw == clave:
+            ss.autorizado = True
+            st.rerun()
+        elif pw:
+            st.error("Clave incorrecta.")
+        return
+    st.caption("Cambia el % de corte de cada tramo (0 a 100) y presiona **Cargar información**. "
+               f"Queda con fecha de corte **viernes {fecha_txt(CORTE_ACTUAL)}**.")
+    actual = pd.DataFrame({"Tramo": df["nombre"], "Corte (m³)": df["m3"], "Avance (%)": df["real"]})
+    editado = st.data_editor(
+        actual, hide_index=True, width="stretch", height=900, key="editor", disabled=["Tramo", "Corte (m³)"],
+        column_config={"Avance (%)": st.column_config.NumberColumn("Avance (%)", min_value=0, max_value=100, step=1)})
+    cambios = [{"tramo": t, "porcentaje": float(e), "fecha": CORTE_ACTUAL}
+               for t, a, e in zip(df["tramo"], actual["Avance (%)"], editado["Avance (%)"]) if not pd.isna(e) and e != a]
+    st.caption(f"**{len(cambios)}** cambios sin guardar.")
+    if st.button("Cargar información", type="primary", disabled=not cambios):
+        storage.guardar_estados_pavimento(cambios)
+        ss.pop("editor", None)
+        ss.guardado = True
+        st.rerun()
+    if ss.pop("guardado", None):
+        st.toast("Cambios guardados. El plano ya muestra el nuevo avance.", icon="✅")
+
+
+def pagina_pavimento():
+    prog = _json("corte_pavimento_programa.json")
+    try:
+        cargados = storage.leer_estados_pavimento()
+    except Exception as e:  # problema de conexión con Google Sheets
+        st.error(f"No se pudo leer la planilla de Google.\n\nDetalle técnico: `{type(e).__name__}: {str(e)[:500]}`")
+        return
+    if not storage.modo_sheets():
+        st.warning("**Modo prueba.** La planilla de Google aún no está conectada: lo que cargues se borra cuando "
+                   "la app se reinicia.", icon="⚠️")
+    if ss.editando:
+        editar_pavimento(corte_por_tramo(cargados, CORTE_ACTUAL))
+        return
+
+    viernes_ = [lunes_de(prog, s) + timedelta(days=4) for s in range(1, len(prog["plan"]) + 1)]
+    corte = st.selectbox(
+        "Pavimento al corte del viernes", viernes_,
+        index=viernes_.index(min(max(CORTE_ACTUAL, viernes_[0]), viernes_[-1])),
+        format_func=lambda d: f"Viernes {fecha_txt(d)} · SEM {viernes_.index(d) + 1}"
+                              + (" · corte de esta semana" if d == CORTE_ACTUAL else ""))
+    sem = viernes_.index(corte) + 1
+    df = corte_por_tramo(cargados, corte)
+    total, hay = prog["m3"], bool(df["real"].notna().any())
+    # Antes de la lámina solo existe el total semanal del programa. Los tramos de la lámina suman más m³ que su
+    # presupuesto, así que el total no llega a 100 % mientras quede algún tramo con corte pendiente.
+    pct_real = (min(100 * df["real_m3"].sum() / total, 99.9) if (df["real"] < 100).any() else 100.0) if hay else 100 * sum(prog["real"][:sem])
+    pct_plan = 100 * sum(prog["plan"][:sem])
+    estado = "En proceso" if pct_real > 0 else "No iniciado"      # con el corte al 100 % todavía falta pavimentar
+
+    c0, c1, c2, c3 = st.columns(4)
+    c0.markdown("<div style='font-size:0.875rem'>Estado de la partida</div><div style='display:inline-block;margin-top:8px;"
+                f"padding:6px 16px;border-radius:8px;background:{COLOR[estado]};color:#1F2328;font-size:1.3rem;font-weight:600'>"
+                f"{estado}</div>", unsafe_allow_html=True)
+    c1.metric("Corte real", pct_txt(pct_real), delta=f"{pct_real - pct_plan:.1f} puntos".replace(".", ","))
+    c2.metric("Corte planificado", pct_txt(pct_plan))
+    c3.metric("Corte real (m³)", f"{_num(round(total * pct_real / 100))} de {_num(total)}")
+    st.caption("El avance es solo del **corte** de las calles (con escarpe). La pavimentación misma aún no parte.")
+
+    vista = st.segmented_control("Vista", ["Real vs Planificado", "Tabla"], default="Real vs Planificado", key="vista_pav",
+                                 label_visibility="collapsed") or "Real vs Planificado"
+    if vista == "Real vs Planificado":
+        a, b, c = st.columns([5, 5, 2])
+        with a:
+            st.markdown(f"#### Corte real al viernes {fecha_txt(corte)}")
+            st.plotly_chart(mapa_pavimento(df, "real", prog, sem), width="stretch", key="m_pav_real")
+        with b:
+            st.markdown("#### Pavimentación planificada")
+            st.plotly_chart(mapa_pavimento(df, "plan", prog, sem), width="stretch", key="m_pav_plan")
+        with c:
+            st.write("")
+            simbologia_calor("Real: % de corte", adicionales=False)
+            st.caption("**Planificado**: gris por iniciar, amarillo en proceso, verde listo y blanco sin semana en el programa.")
+        if not hay:
+            st.caption(f"El % de corte por tramo existe desde el {fecha_txt(leer_corte_pavimento()['fecha'].min())}. "
+                       "Antes de esa fecha se muestra solo el total.")
+    else:
+        m3 = lambda r: SIN_DATO if pd.isna(r.real) else f"{_num(min(round(r.real_m3), r.m3))} de {_num(r.m3)} m³ · {pct_txt(r.real)}"
+        suma = df["m3"].sum()
+        tabla_comparacion([(r.nombre, (m3(r), r.real / 100), (semanas_pav_txt(r.semanas, prog),
+                                                             {"Listo": 1, "En proceso": 0.5}.get(estado_programado(r.semanas, sem)) if r.semanas else None))
+                           for r in df.itertuples()], "Tramo",
+                          [(f"Corte (m³) de {_num(total)}", _num(round(total * pct_real / 100)), _num(round(total * pct_plan / 100))),
+                           ("% de avance del corte", pct_txt(pct_real), pct_txt(pct_plan))],
+                          ("Corte real", "Pavimentación planificada"))
+        st.caption(f"m³ geométricos (sin esponjamiento). Los tramos suman {_num(suma)} m³ y el presupuesto de la lámina es "
+                   f"{_num(total)} m³; el % total se calcula sobre el presupuesto, como en la lámina.")
+    st.caption("Corte real: lámina \"Avance y Proyección Corte PAV\", tomada al 18 dic 2026, más lo cargado en la app. Su fila "
+               "\"140-180\" se leyó como PK 140 a 160. El programa no detalla el corte por tramo, solo el total. "
+               f"Planificado: {semanas_pavimento()[1]}.")
+
+
 # ---------- estado de la sesión ----------
 ss = st.session_state
 ss.setdefault("frente", "terrazas")
@@ -1219,6 +1404,8 @@ with st.sidebar:
               width="stretch", on_click=ir_a, args=("alcantarillado",))
     st.button("Estado Aguas lluvias", type="primary" if ss.frente == "aguas_lluvias" else "secondary",
               width="stretch", on_click=ir_a, args=("aguas_lluvias",))
+    st.button("Estado Pavimento", type="primary" if ss.frente == "pavimento" else "secondary",
+              width="stretch", on_click=ir_a, args=("pavimento",))
     st.markdown("### Obra")
     st.button("Información de obra", type="primary" if ss.frente == "info_obra" else "secondary", width="stretch",
               on_click=ir_a, args=("info_obra",))
@@ -1251,6 +1438,12 @@ if ss.frente == "programa":
 if ss.frente == "mov_tierra":
     st.markdown("<h1 style='margin-bottom:0'>Loma La Cruz</h1>", unsafe_allow_html=True)
     pagina_movimiento_tierra()
+    st.stop()
+
+# ---------- hoja Pavimento (% de corte por tramo, no usa los estados Listo / En proceso) ----------
+if ss.frente == "pavimento":
+    st.markdown("<h1 style='margin-bottom:0'>Loma La Cruz</h1>", unsafe_allow_html=True)
+    pagina_pavimento()
     st.stop()
 
 MUROS = ss.frente == "muros"
