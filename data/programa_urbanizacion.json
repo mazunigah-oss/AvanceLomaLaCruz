@@ -1,0 +1,2692 @@
+{
+ "programa": "25 - Programa Urba LLC Sem 25 18-12 V19R",
+ "lunes_semana_1": "2026-06-29",
+ "semanas": 44,
+ "partidas": [
+  {
+   "item": "1.1",
+   "nombre": "Instalación de faenas",
+   "monto_uf": 544.04,
+   "pct": [
+    0.199999,
+    0.199999,
+    0.249999,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.06,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.06,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.06,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.04,
+    0.0,
+    0.0,
+    0.0,
+    0.03,
+    0.0,
+    0.0,
+    0.0,
+    0.02,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.02,
+    0.0,
+    0.0,
+    0.0,
+    0.06
+   ],
+   "linea": null,
+   "items": []
+  },
+  {
+   "item": "2.1",
+   "nombre": "Obras previas edificación",
+   "monto_uf": 96.7,
+   "pct": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.100004,
+    0.200008,
+    0.030001,
+    0.050002,
+    0.0,
+    0.070003,
+    0.0,
+    0.050002,
+    0.0,
+    0.050002,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.25001,
+    0.200008,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "linea": null,
+   "items": []
+  },
+  {
+   "item": "3.1",
+   "nombre": "Movimiento de tierra en extensión",
+   "monto_uf": 14135.72,
+   "pct": [
+    0.0,
+    0.027191,
+    0.041774,
+    0.007479,
+    0.065598,
+    0.076103,
+    0.048293,
+    0.031002,
+    0.053411,
+    0.051746,
+    0.01343,
+    0.049237,
+    0.012458,
+    0.048596,
+    0.013555,
+    0.005673,
+    0.020256,
+    0.038586,
+    0.032902,
+    0.016352,
+    0.032705,
+    0.016438,
+    0.024849,
+    0.014111,
+    0.022138,
+    0.034291,
+    0.036235,
+    0.018909,
+    0.018909,
+    0.018909,
+    0.008755,
+    0.008755,
+    0.008755,
+    0.013723,
+    0.013723,
+    0.007879,
+    0.007004,
+    0.007004,
+    0.007004,
+    0.007004,
+    0.007004,
+    0.007004,
+    0.005253,
+    0.0
+   ],
+   "linea": null,
+   "items": [
+    {
+     "nombre": "Terraza 6",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      3,
+      6
+     ]
+    },
+    {
+     "nombre": "Terraza 5",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      3,
+      6
+     ]
+    },
+    {
+     "nombre": "Terraza 4",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      3,
+      6
+     ]
+    },
+    {
+     "nombre": "Terraza 3",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      4,
+      7
+     ]
+    },
+    {
+     "nombre": "Terraza 2",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      4,
+      7
+     ]
+    },
+    {
+     "nombre": "Terraza 1",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      4,
+      7
+     ]
+    },
+    {
+     "nombre": "Terraza 8",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      4,
+      7
+     ]
+    },
+    {
+     "nombre": "Terraza 7",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      4,
+      7
+     ]
+    },
+    {
+     "nombre": "Terraza 31",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      5,
+      8
+     ]
+    },
+    {
+     "nombre": "Terraza 30",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      5,
+      8
+     ]
+    },
+    {
+     "nombre": "Terraza 32",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      5,
+      8
+     ]
+    },
+    {
+     "nombre": "Terraza 33",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      6,
+      9
+     ]
+    },
+    {
+     "nombre": "Terraza 34",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      6,
+      9
+     ]
+    },
+    {
+     "nombre": "Terraza 35",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      6,
+      9
+     ]
+    },
+    {
+     "nombre": "Terraza 36",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      7,
+      10
+     ]
+    },
+    {
+     "nombre": "Terraza 47",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      7,
+      10
+     ]
+    },
+    {
+     "nombre": "Terraza 48",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      7,
+      10
+     ]
+    },
+    {
+     "nombre": "Terraza 9",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      8,
+      11
+     ]
+    },
+    {
+     "nombre": "Terraza 10",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      8,
+      11
+     ]
+    },
+    {
+     "nombre": "Terraza 11",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      8,
+      11
+     ]
+    },
+    {
+     "nombre": "Terraza 40",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      8,
+      11
+     ]
+    },
+    {
+     "nombre": "Terraza 41",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      9,
+      12
+     ]
+    },
+    {
+     "nombre": "Terraza 42",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      9,
+      12
+     ]
+    },
+    {
+     "nombre": "Terraza 43",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      9,
+      12
+     ]
+    },
+    {
+     "nombre": "Terraza 39",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      10,
+      13
+     ]
+    },
+    {
+     "nombre": "Terraza 46",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      10,
+      13
+     ]
+    },
+    {
+     "nombre": "Terraza 45",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      10,
+      13
+     ]
+    },
+    {
+     "nombre": "Terraza 44",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      10,
+      14
+     ]
+    },
+    {
+     "nombre": "Terraza 29",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      11,
+      14
+     ]
+    },
+    {
+     "nombre": "Terraza 28",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      11,
+      14
+     ]
+    },
+    {
+     "nombre": "Terraza 27",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      11,
+      15
+     ]
+    },
+    {
+     "nombre": "Terraza 26",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      11,
+      15
+     ]
+    },
+    {
+     "nombre": "Terraza 24",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      11,
+      15
+     ]
+    },
+    {
+     "nombre": "Terraza 25",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      12,
+      16
+     ]
+    },
+    {
+     "nombre": "Terraza 37",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      12,
+      16
+     ]
+    },
+    {
+     "nombre": "Terraza 38",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      12,
+      16
+     ]
+    },
+    {
+     "nombre": "Terraza 23",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      12,
+      17
+     ]
+    },
+    {
+     "nombre": "Terraza 22",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      13,
+      17
+     ]
+    },
+    {
+     "nombre": "Terraza 21",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      13,
+      17
+     ]
+    },
+    {
+     "nombre": "Terraza 17",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      13,
+      18
+     ]
+    },
+    {
+     "nombre": "Terraza 18",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      13,
+      18
+     ]
+    },
+    {
+     "nombre": "Terraza 19",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      14,
+      18
+     ]
+    },
+    {
+     "nombre": "Terraza 20",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      14,
+      19
+     ]
+    },
+    {
+     "nombre": "Terraza 16",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      14,
+      19
+     ]
+    },
+    {
+     "nombre": "Terraza 15",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      14,
+      19
+     ]
+    },
+    {
+     "nombre": "Terraza 14",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      15,
+      20
+     ]
+    },
+    {
+     "nombre": "Terraza 12",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      15,
+      21
+     ]
+    },
+    {
+     "nombre": "Terraza 13",
+     "unidad": "terraza",
+     "cantidad": 1,
+     "plano": [],
+     "semanas": [
+      15,
+      21
+     ]
+    }
+   ]
+  },
+  {
+   "item": "4.1",
+   "nombre": "Aguas servidas",
+   "monto_uf": 7296.69,
+   "pct": [
+    0.0,
+    0.0,
+    9.1e-05,
+    0.0,
+    0.000455,
+    0.0,
+    0.006706,
+    0.011982,
+    0.0,
+    0.002116,
+    0.045751,
+    0.002041,
+    0.035541,
+    0.045243,
+    0.0,
+    0.010473,
+    0.012696,
+    0.053991,
+    0.063473,
+    0.019968,
+    0.023331,
+    0.016421,
+    0.061666,
+    0.065315,
+    0.068361,
+    0.059338,
+    0.060459,
+    0.068436,
+    0.068964,
+    0.067275,
+    0.053997,
+    0.019173,
+    0.017342,
+    0.008296,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.009327,
+    0.009327,
+    0.009327,
+    0.003109
+   ],
+   "linea": {
+    "nombre": "Colector PVC-U SN8 ø 200 mm",
+    "cantidad": 1191.5,
+    "pct": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.01,
+     0.015,
+     0,
+     0,
+     0.080571,
+     0,
+     0.05,
+     0.06,
+     0,
+     0,
+     0.015,
+     0.027,
+     0.07,
+     0.038,
+     0.015,
+     0.025,
+     0.07,
+     0.075,
+     0.07,
+     0.06,
+     0.06,
+     0.08,
+     0.08,
+     0.05,
+     0.0494,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "items": [
+    {
+     "nombre": "C.I. 3 → C.I. 4",
+     "unidad": "m",
+     "cantidad": 16,
+     "plano": [
+      "3-4"
+     ],
+     "semanas": [
+      21
+     ]
+    },
+    {
+     "nombre": "C.I. 15 → C.I. 16",
+     "unidad": "m",
+     "cantidad": 13,
+     "plano": [
+      "15-16"
+     ],
+     "semanas": [
+      22
+     ]
+    },
+    {
+     "nombre": "C.I. 16 → C.I. 17",
+     "unidad": "m",
+     "cantidad": 15,
+     "plano": [
+      "16-17"
+     ],
+     "semanas": [
+      22
+     ]
+    },
+    {
+     "nombre": "C.I. 4 → C.I. 5",
+     "unidad": "m",
+     "cantidad": 33,
+     "plano": [
+      "4-5"
+     ],
+     "semanas": [
+      23
+     ]
+    },
+    {
+     "nombre": "C.I. 12 → C.I. 13",
+     "unidad": "m",
+     "cantidad": 21,
+     "plano": [
+      "12-13"
+     ],
+     "semanas": [
+      23
+     ]
+    },
+    {
+     "nombre": "C.I. 13 → C.I. 14",
+     "unidad": "m",
+     "cantidad": 27,
+     "plano": [
+      "13-14"
+     ],
+     "semanas": [
+      23
+     ]
+    },
+    {
+     "nombre": "C.I. 14 → C.I. 15",
+     "unidad": "m",
+     "cantidad": 41,
+     "plano": [
+      "14-15"
+     ],
+     "semanas": [
+      23
+     ]
+    },
+    {
+     "nombre": "C.I. 9 → C.I. 10",
+     "unidad": "m",
+     "cantidad": 23,
+     "plano": [
+      "9-10"
+     ],
+     "semanas": [
+      24
+     ]
+    },
+    {
+     "nombre": "C.I. 10 → C.I. 11",
+     "unidad": "m",
+     "cantidad": 18,
+     "plano": [
+      "10-11"
+     ],
+     "semanas": [
+      24
+     ]
+    },
+    {
+     "nombre": "C.I. 11 → C.I. 12",
+     "unidad": "m",
+     "cantidad": 25,
+     "plano": [
+      "11-12"
+     ],
+     "semanas": [
+      24
+     ]
+    },
+    {
+     "nombre": "C.I. 45B → C.I. 41",
+     "unidad": "m",
+     "cantidad": 35,
+     "plano": [
+      "45B-41"
+     ],
+     "semanas": [
+      24
+     ]
+    },
+    {
+     "nombre": "C.I. 45 → C.I. 45B",
+     "unidad": "m",
+     "cantidad": 33,
+     "plano": [
+      "45-45B"
+     ],
+     "semanas": [
+      25
+     ]
+    },
+    {
+     "nombre": "C.I. 58 → C.I. 59",
+     "unidad": "m",
+     "cantidad": 3,
+     "plano": [
+      "58-59"
+     ],
+     "semanas": [
+      25
+     ]
+    },
+    {
+     "nombre": "C.I. 59 → C.I. 28",
+     "unidad": "m",
+     "cantidad": 7,
+     "plano": [
+      "59-28"
+     ],
+     "semanas": [
+      25
+     ]
+    },
+    {
+     "nombre": "C.I. 28 → C.I. 29",
+     "unidad": "m",
+     "cantidad": 42,
+     "plano": [
+      "28-29"
+     ],
+     "semanas": [
+      25
+     ]
+    },
+    {
+     "nombre": "C.I. 2 → C.I. 3",
+     "unidad": "m",
+     "cantidad": 21,
+     "plano": [
+      "2-3"
+     ],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "C.I. 29 → C.I. 3",
+     "unidad": "m",
+     "cantidad": 45,
+     "plano": [
+      "29-3"
+     ],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "C.I. 57 → C.I. 42",
+     "unidad": "m",
+     "cantidad": 2.63,
+     "plano": [
+      "57-42"
+     ],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "C.I. 30 → C.I. 31",
+     "unidad": "m",
+     "cantidad": 9,
+     "plano": [
+      "30-31"
+     ],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "C.I. 31 → C.I. 32",
+     "unidad": "m",
+     "cantidad": 20,
+     "plano": [
+      "31-32"
+     ],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "C.I. 37 → C.I. 38",
+     "unidad": "m",
+     "cantidad": 32,
+     "plano": [
+      "37-38"
+     ],
+     "semanas": [
+      27
+     ]
+    },
+    {
+     "nombre": "C.I. 38 → C.I. 39",
+     "unidad": "m",
+     "cantidad": 37,
+     "plano": [
+      "38-39"
+     ],
+     "semanas": [
+      27
+     ]
+    },
+    {
+     "nombre": "C.I. 39 → C.I. 40",
+     "unidad": "m",
+     "cantidad": 22,
+     "plano": [
+      "39-40"
+     ],
+     "semanas": [
+      27
+     ]
+    },
+    {
+     "nombre": "C.I. 40 → C.I. 41",
+     "unidad": "m",
+     "cantidad": 49,
+     "plano": [
+      "40-41"
+     ],
+     "semanas": [
+      27
+     ]
+    },
+    {
+     "nombre": "C.I. 41 → C.I. 42",
+     "unidad": "m",
+     "cantidad": 31,
+     "plano": [
+      "41-42"
+     ],
+     "semanas": [
+      28
+     ]
+    },
+    {
+     "nombre": "C.I. 20 → C.I. 21",
+     "unidad": "m",
+     "cantidad": 18,
+     "plano": [
+      "20-21"
+     ],
+     "semanas": [
+      28
+     ]
+    },
+    {
+     "nombre": "C.I. 21 → C.I. 22",
+     "unidad": "m",
+     "cantidad": 18,
+     "plano": [
+      "21-22"
+     ],
+     "semanas": [
+      28
+     ]
+    },
+    {
+     "nombre": "C.I. 22 → C.I. 23",
+     "unidad": "m",
+     "cantidad": 17,
+     "plano": [
+      "22-23"
+     ],
+     "semanas": [
+      28
+     ]
+    },
+    {
+     "nombre": "C.I. 50 → C.I. 51",
+     "unidad": "m",
+     "cantidad": 15,
+     "plano": [
+      "50-51"
+     ],
+     "semanas": [
+      29
+     ]
+    },
+    {
+     "nombre": "C.I. 51 → C.I. 52",
+     "unidad": "m",
+     "cantidad": 19,
+     "plano": [
+      "51-52"
+     ],
+     "semanas": [
+      29
+     ]
+    },
+    {
+     "nombre": "C.I. 23 → C.I. 24",
+     "unidad": "m",
+     "cantidad": 19,
+     "plano": [
+      "23-24"
+     ],
+     "semanas": [
+      29
+     ]
+    },
+    {
+     "nombre": "C.I. 24 → C.I. 25",
+     "unidad": "m",
+     "cantidad": 17,
+     "plano": [
+      "24-25"
+     ],
+     "semanas": [
+      29
+     ]
+    },
+    {
+     "nombre": "C.I. 25 → C.I. 26",
+     "unidad": "m",
+     "cantidad": 18,
+     "plano": [
+      "25-26"
+     ],
+     "semanas": [
+      29
+     ]
+    },
+    {
+     "nombre": "C.I. 26 → colector",
+     "unidad": "m",
+     "cantidad": 4,
+     "plano": [
+      "26-22(COLECTOR)"
+     ],
+     "semanas": [
+      29
+     ]
+    },
+    {
+     "nombre": "C.I. 1 → C.I. 2",
+     "unidad": "m",
+     "cantidad": 50,
+     "plano": [
+      "1-2"
+     ],
+     "semanas": [
+      30
+     ]
+    },
+    {
+     "nombre": "C.I. 42 → C.I. 43",
+     "unidad": "m",
+     "cantidad": 7,
+     "plano": [
+      "42-43"
+     ],
+     "semanas": [
+      30
+     ]
+    },
+    {
+     "nombre": "C.I. 43 → existente",
+     "unidad": "m",
+     "cantidad": 20,
+     "plano": [
+      "43-EXISTENTE"
+     ],
+     "semanas": [
+      30
+     ]
+    }
+   ]
+  },
+  {
+   "item": "4.2",
+   "nombre": "Aguas lluvias",
+   "monto_uf": 9386.87,
+   "pct": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.008974,
+    0.005983,
+    0.008974,
+    0.008974,
+    0.027819,
+    0.015945,
+    0.010954,
+    0.01047,
+    0.035685,
+    0.049437,
+    0.036912,
+    0.062357,
+    0.053194,
+    0.061206,
+    0.089814,
+    0.121378,
+    0.078291,
+    0.077735,
+    0.042442,
+    0.020513,
+    0.015309,
+    0.02263,
+    0.017162,
+    0.015965,
+    0.008777,
+    0.013805,
+    0.023595,
+    0.028491,
+    0.017421,
+    0.008159,
+    0.001632
+   ],
+   "linea": {
+    "nombre": "HDPE estructurante",
+    "cantidad": 548.1,
+    "pct": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.025,
+     0,
+     0,
+     0.08,
+     0,
+     0.1,
+     0.11,
+     0.12,
+     0.13,
+     0.15,
+     0.12,
+     0.12,
+     0.045,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "items": [
+    {
+     "nombre": "C.I. 13 → C.I. 14 (D=375 mm)",
+     "unidad": "m",
+     "cantidad": 60,
+     "plano": [
+      "COL 13-14"
+     ],
+     "semanas": [
+      22
+     ]
+    },
+    {
+     "nombre": "C.I. 16 → C.I. 17 (D=375 mm)",
+     "unidad": "m",
+     "cantidad": 41,
+     "plano": [
+      "COL 16-17"
+     ],
+     "semanas": [
+      23
+     ]
+    },
+    {
+     "nombre": "C.I. 17 → estanque 2 (D=375 mm)",
+     "unidad": "m",
+     "cantidad": 2,
+     "plano": [
+      "COL 17-E2"
+     ],
+     "semanas": [
+      23
+     ]
+    },
+    {
+     "nombre": "C.I. 1 decantadora → estanque 2 (D=375 mm)",
+     "unidad": "m",
+     "cantidad": 2.6,
+     "plano": [
+      "COL E2-1D"
+     ],
+     "semanas": [
+      23
+     ]
+    },
+    {
+     "nombre": "C.I. 3 → C.I. 4 (D=375 mm)",
+     "unidad": "m",
+     "cantidad": 9.9,
+     "plano": [
+      "COL 3-4"
+     ],
+     "semanas": [
+      25
+     ]
+    },
+    {
+     "nombre": "C.I. 4 → C.I. 5 (D=375 mm)",
+     "unidad": "m",
+     "cantidad": 42.9,
+     "plano": [
+      "COL 4-5"
+     ],
+     "semanas": [
+      25
+     ]
+    },
+    {
+     "nombre": "C.I. 10 → C.I. 11 (D=375 mm)",
+     "unidad": "m",
+     "cantidad": 7.8,
+     "plano": [
+      "COL 10-11"
+     ],
+     "semanas": [
+      25
+     ]
+    },
+    {
+     "nombre": "C.I. 11 → estanque 1 (D=375 mm)",
+     "unidad": "m",
+     "cantidad": 2.6,
+     "plano": [
+      "COL 11-E1"
+     ],
+     "semanas": [
+      25
+     ]
+    },
+    {
+     "nombre": "estanque 1 → C.I. 1 decantadora (D=375 mm)",
+     "unidad": "m",
+     "cantidad": 9,
+     "plano": [
+      "COL E1-1D"
+     ],
+     "semanas": [
+      25
+     ]
+    },
+    {
+     "nombre": "C.I. 1 → C.I. 2 (D=375 mm)",
+     "unidad": "m",
+     "cantidad": 43.2,
+     "plano": [
+      "COL 1-2"
+     ],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "C.I. 2 → C.I. 3 (D=375 mm)",
+     "unidad": "m",
+     "cantidad": 16.9,
+     "plano": [
+      "COL 2-3"
+     ],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "C.I. 5 → C.I. 6 (D=375 mm)",
+     "unidad": "m",
+     "cantidad": 16.8,
+     "plano": [
+      "COL 5-6"
+     ],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "C.I. 6 → C.I. 7 (D=375 mm)",
+     "unidad": "m",
+     "cantidad": 29.7,
+     "plano": [
+      "COL 6-7"
+     ],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "C.I. 7 → C.I. 8 (D=375 mm)",
+     "unidad": "m",
+     "cantidad": 46.9,
+     "plano": [
+      "COL 7-8"
+     ],
+     "semanas": [
+      27
+     ]
+    },
+    {
+     "nombre": "C.I. 8 → C.I. 9 (D=375 mm)",
+     "unidad": "m",
+     "cantidad": 34,
+     "plano": [
+      "COL 8-9"
+     ],
+     "semanas": [
+      27
+     ]
+    },
+    {
+     "nombre": "C.I. 9 → C.I. 10 (D=375 mm)",
+     "unidad": "m",
+     "cantidad": 24.8,
+     "plano": [
+      "COL 9-10"
+     ],
+     "semanas": [
+      27
+     ]
+    },
+    {
+     "nombre": "C.I. 12 → C.I. 10 (D=300 mm)",
+     "unidad": "m",
+     "cantidad": 19.8,
+     "plano": [
+      "COL 12-10"
+     ],
+     "semanas": [
+      28
+     ]
+    },
+    {
+     "nombre": "C.I. 1 decantadora → C.I. 18 (D=100 y 450 mm)",
+     "unidad": "m",
+     "cantidad": 9.3,
+     "plano": [
+      "COL 1D-18Q",
+      "COL 1D-18V"
+     ],
+     "semanas": [
+      28
+     ]
+    },
+    {
+     "nombre": "C.I. 18 → C.I. 19 (D=600 mm)",
+     "unidad": "m",
+     "cantidad": 14,
+     "plano": [
+      "COL 18-19"
+     ],
+     "semanas": [
+      28
+     ]
+    },
+    {
+     "nombre": "C.I. 19 → C.I. 20 (D=600 mm)",
+     "unidad": "m",
+     "cantidad": 12.9,
+     "plano": [
+      "COL 19-20"
+     ],
+     "semanas": [
+      28
+     ]
+    },
+    {
+     "nombre": "C.I. 14 → C.I. 15 (D=375 mm)",
+     "unidad": "m",
+     "cantidad": 60,
+     "plano": [
+      "COL 14-15"
+     ],
+     "semanas": [
+      29
+     ]
+    },
+    {
+     "nombre": "C.I. 20 → C.I. 21 (D=600 mm)",
+     "unidad": "m",
+     "cantidad": 8.3,
+     "plano": [
+      "COL 20-21"
+     ],
+     "semanas": [
+      29
+     ]
+    },
+    {
+     "nombre": "C.I. 21 → C.I. 22 (D=600 mm)",
+     "unidad": "m",
+     "cantidad": 11.8,
+     "plano": [
+      "COL 21-22"
+     ],
+     "semanas": [
+      29
+     ]
+    },
+    {
+     "nombre": "C.I. 22 → C.I. 23 (D=600 mm)",
+     "unidad": "m",
+     "cantidad": 10.2,
+     "plano": [
+      "COL 22-23"
+     ],
+     "semanas": [
+      29
+     ]
+    },
+    {
+     "nombre": "C.I. 23 → C.I. 24 (D=600 mm)",
+     "unidad": "m",
+     "cantidad": 9.7,
+     "plano": [
+      "COL 23-24"
+     ],
+     "semanas": [
+      30
+     ]
+    },
+    {
+     "nombre": "C.I. 24 → sumidero triple (D=600 mm)",
+     "unidad": "m",
+     "cantidad": 2,
+     "plano": [],
+     "semanas": [
+      30
+     ]
+    },
+    {
+     "nombre": "Estanque de retención N° 3",
+     "unidad": "estanque",
+     "cantidad": 1,
+     "plano": [
+      "EST 3"
+     ],
+     "semanas": [
+      15,
+      16,
+      17
+     ]
+    },
+    {
+     "nombre": "Estanque de retención N° 2",
+     "unidad": "estanque",
+     "cantidad": 1,
+     "plano": [
+      "EST 2"
+     ],
+     "semanas": [
+      21,
+      22,
+      23
+     ]
+    },
+    {
+     "nombre": "Estanque de retención N° 4",
+     "unidad": "estanque",
+     "cantidad": 1,
+     "plano": [
+      "EST 4"
+     ],
+     "semanas": [
+      28,
+      29,
+      30
+     ]
+    },
+    {
+     "nombre": "Estanque de retención N° 1",
+     "unidad": "estanque",
+     "cantidad": 1,
+     "plano": [
+      "EST 1"
+     ],
+     "semanas": [
+      32,
+      33,
+      34,
+      37,
+      38
+     ]
+    }
+   ]
+  },
+  {
+   "item": "4.3",
+   "nombre": "Agua potable",
+   "monto_uf": 3393.25,
+   "pct": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.013567,
+    0.022862,
+    0.015241,
+    0.02458,
+    0.027385,
+    0.049059,
+    0.084485,
+    0.13876,
+    0.145338,
+    0.100884,
+    0.083051,
+    0.068995,
+    0.061249,
+    0.061249,
+    0.103294,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "linea": {
+    "nombre": "Tubería HDPE PN10 PE100 Ø= 75 mm y Ø= 100 mm",
+    "cantidad": 938,
+    "pct": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.06,
+     0.06,
+     0.04,
+     0.06,
+     0.08,
+     0.08,
+     0.15,
+     0.15,
+     0.15,
+     0.1,
+     0.07,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ]
+   },
+   "items": [
+    {
+     "nombre": "Nudo 23 → MAP (D=75 mm)",
+     "unidad": "m",
+     "cantidad": 4,
+     "plano": [],
+     "semanas": [
+      24
+     ]
+    },
+    {
+     "nombre": "Nudo MAP → 22 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 21,
+     "plano": [],
+     "semanas": [
+      24
+     ]
+    },
+    {
+     "nombre": "Nudo 22 → 21 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 24,
+     "plano": [],
+     "semanas": [
+      24
+     ]
+    },
+    {
+     "nombre": "Nudo 21 → 16 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 35,
+     "plano": [],
+     "semanas": [
+      25
+     ]
+    },
+    {
+     "nombre": "Nudo 16 → 15 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 40,
+     "plano": [],
+     "semanas": [
+      25
+     ]
+    },
+    {
+     "nombre": "Nudo 15 → 12 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 66,
+     "plano": [],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "Nudo 12 → 10 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 12,
+     "plano": [],
+     "semanas": [
+      26
+     ]
+    },
+    {
+     "nombre": "Nudo 10 → 8 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 50,
+     "plano": [],
+     "semanas": [
+      27
+     ]
+    },
+    {
+     "nombre": "Nudo 7 → 9 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 42,
+     "plano": [],
+     "semanas": [
+      27
+     ]
+    },
+    {
+     "nombre": "Nudo 9 → 17 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 72,
+     "plano": [],
+     "semanas": [
+      28
+     ]
+    },
+    {
+     "nombre": "Nudo 17 → 19 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 44,
+     "plano": [],
+     "semanas": [
+      29
+     ]
+    },
+    {
+     "nombre": "Nudo 19 → 13 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 52,
+     "plano": [],
+     "semanas": [
+      29
+     ]
+    },
+    {
+     "nombre": "Nudo 19 → 18 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 50,
+     "plano": [],
+     "semanas": [
+      30
+     ]
+    },
+    {
+     "nombre": "Nudo 18 → 20 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 37,
+     "plano": [],
+     "semanas": [
+      30
+     ]
+    },
+    {
+     "nombre": "Nudo 18 → 14 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 25,
+     "plano": [],
+     "semanas": [
+      31
+     ]
+    },
+    {
+     "nombre": "Nudo 14 → 11 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 37,
+     "plano": [],
+     "semanas": [
+      31
+     ]
+    },
+    {
+     "nombre": "Nudo 11 → 4 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 94,
+     "plano": [],
+     "semanas": [
+      32
+     ]
+    },
+    {
+     "nombre": "Nudo 4 → 2 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 68,
+     "plano": [],
+     "semanas": [
+      33
+     ]
+    },
+    {
+     "nombre": "Nudo 2 → 1 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 21,
+     "plano": [],
+     "semanas": [
+      34
+     ]
+    },
+    {
+     "nombre": "Nudo 2 → 3 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 16,
+     "plano": [],
+     "semanas": [
+      34
+     ]
+    },
+    {
+     "nombre": "Nudo 3 → 5 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 34,
+     "plano": [],
+     "semanas": [
+      34
+     ]
+    },
+    {
+     "nombre": "Nudo 5 → 6 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 32,
+     "plano": [],
+     "semanas": [
+      35
+     ]
+    },
+    {
+     "nombre": "Nudo 5 → 10 (D=110 mm)",
+     "unidad": "m",
+     "cantidad": 51,
+     "plano": [],
+     "semanas": [
+      35
+     ]
+    }
+   ]
+  },
+  {
+   "item": "4.4",
+   "nombre": "Gas",
+   "monto_uf": 4,
+   "pct": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.005,
+    0.0075,
+    0.03,
+    0.0525,
+    0.0675,
+    0.075,
+    0.09,
+    0.105,
+    0.105,
+    0.105,
+    0.0875,
+    0.08,
+    0.05,
+    0.04,
+    0.03,
+    0.03,
+    0.03,
+    0.01,
+    0.0
+   ],
+   "linea": null,
+   "items": []
+  },
+  {
+   "item": "4.5",
+   "nombre": "Electricidad MT y BT",
+   "monto_uf": 6894.51,
+   "pct": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.006643,
+    0.006643,
+    0.015537,
+    0.022381,
+    0.0,
+    0.014303,
+    0.010755,
+    0.010755,
+    0.010755,
+    0.036109,
+    0.050862,
+    0.059949,
+    0.059504,
+    0.069183,
+    0.06994,
+    0.095765,
+    0.102761,
+    0.068017,
+    0.056563,
+    0.046707,
+    0.01914,
+    0.005226,
+    0.043262,
+    0.041756,
+    0.038744,
+    0.038744
+   ],
+   "linea": null,
+   "items": [
+    {
+     "nombre": "Calle Principal, PK 0 a 100",
+     "unidad": "m",
+     "cantidad": 100,
+     "plano": [],
+     "semanas": [
+      21,
+      22,
+      23
+     ]
+    },
+    {
+     "nombre": "Pasaje 4, PK 0 a 40",
+     "unidad": "m",
+     "cantidad": 40,
+     "plano": [],
+     "semanas": [
+      23,
+      24
+     ]
+    },
+    {
+     "nombre": "Calle Principal, PK 380 a 500",
+     "unidad": "m",
+     "cantidad": 120,
+     "plano": [],
+     "semanas": [
+      24,
+      25,
+      26
+     ]
+    },
+    {
+     "nombre": "Pasaje 2, PK 0 a 40",
+     "unidad": "m",
+     "cantidad": 40,
+     "plano": [],
+     "semanas": [
+      26,
+      27
+     ]
+    },
+    {
+     "nombre": "Pasaje 3, PK 0 a 100",
+     "unidad": "m",
+     "cantidad": 100,
+     "plano": [],
+     "semanas": [
+      27,
+      28,
+      29
+     ]
+    },
+    {
+     "nombre": "Calle Principal, PK 380 a 100",
+     "unidad": "m",
+     "cantidad": 280,
+     "plano": [],
+     "semanas": [
+      29,
+      30,
+      31,
+      32
+     ]
+    },
+    {
+     "nombre": "Pasaje 5, PK 0 a 40",
+     "unidad": "m",
+     "cantidad": 40,
+     "plano": [],
+     "semanas": [
+      32,
+      33
+     ]
+    }
+   ]
+  },
+  {
+   "item": "4.6",
+   "nombre": "Alumbrado",
+   "monto_uf": 2908.86,
+   "pct": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.006725,
+    0.006153,
+    0.006153,
+    0.006153,
+    0.015954,
+    0.018458,
+    0.025183,
+    0.027687,
+    0.027687,
+    0.025445,
+    0.026852,
+    0.027687,
+    0.027687,
+    0.027687,
+    0.020962,
+    0.009491,
+    0.001669,
+    0.173091,
+    0.173091,
+    0.173091,
+    0.173091
+   ],
+   "linea": null,
+   "items": [
+    {
+     "nombre": "Calle Principal, PK 0 a 100",
+     "unidad": "m",
+     "cantidad": 100,
+     "plano": [],
+     "semanas": [
+      22,
+      23
+     ]
+    },
+    {
+     "nombre": "Pasaje 4, PK 0 a 40",
+     "unidad": "m",
+     "cantidad": 40,
+     "plano": [],
+     "semanas": [
+      24
+     ]
+    },
+    {
+     "nombre": "Calle Principal, PK 380 a 500",
+     "unidad": "m",
+     "cantidad": 120,
+     "plano": [],
+     "semanas": [
+      25,
+      26
+     ]
+    },
+    {
+     "nombre": "Pasaje 2, PK 0 a 40",
+     "unidad": "m",
+     "cantidad": 40,
+     "plano": [],
+     "semanas": [
+      27
+     ]
+    },
+    {
+     "nombre": "Pasaje 3, PK 0 a 100",
+     "unidad": "m",
+     "cantidad": 100,
+     "plano": [],
+     "semanas": [
+      28,
+      29
+     ]
+    },
+    {
+     "nombre": "Calle Principal, PK 380 a 100",
+     "unidad": "m",
+     "cantidad": 280,
+     "plano": [],
+     "semanas": [
+      29,
+      30,
+      31
+     ]
+    },
+    {
+     "nombre": "Pasaje 5, PK 0 a 40",
+     "unidad": "m",
+     "cantidad": 40,
+     "plano": [],
+     "semanas": [
+      31
+     ]
+    }
+   ]
+  },
+  {
+   "item": "4.7",
+   "nombre": "Telecomunicaciones",
+   "monto_uf": 2375.34,
+   "pct": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.01147,
+    0.0,
+    0.0,
+    0.005735,
+    0.02,
+    0.02,
+    0.02,
+    0.047205,
+    0.06,
+    0.077205,
+    0.09,
+    0.09,
+    0.084265,
+    0.085735,
+    0.09,
+    0.09,
+    0.09,
+    0.072795,
+    0.03706,
+    0.00853,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "linea": null,
+   "items": [
+    {
+     "nombre": "Calle Principal, PK 0 a 100",
+     "unidad": "m",
+     "cantidad": 100,
+     "plano": [],
+     "semanas": [
+      26,
+      27
+     ]
+    },
+    {
+     "nombre": "Pasaje 4, PK 0 a 40",
+     "unidad": "m",
+     "cantidad": 40,
+     "plano": [],
+     "semanas": [
+      28
+     ]
+    },
+    {
+     "nombre": "Calle Principal, PK 380 a 500",
+     "unidad": "m",
+     "cantidad": 120,
+     "plano": [],
+     "semanas": [
+      29,
+      30
+     ]
+    },
+    {
+     "nombre": "Pasaje 2, PK 0 a 40",
+     "unidad": "m",
+     "cantidad": 40,
+     "plano": [],
+     "semanas": [
+      31
+     ]
+    },
+    {
+     "nombre": "Pasaje 3, PK 0 a 100",
+     "unidad": "m",
+     "cantidad": 100,
+     "plano": [],
+     "semanas": [
+      32,
+      33
+     ]
+    },
+    {
+     "nombre": "Calle Principal, PK 380 a 100",
+     "unidad": "m",
+     "cantidad": 280,
+     "plano": [],
+     "semanas": [
+      33,
+      34,
+      35
+     ]
+    },
+    {
+     "nombre": "Pasaje 5, PK 0 a 40",
+     "unidad": "m",
+     "cantidad": 40,
+     "plano": [],
+     "semanas": [
+      35
+     ]
+    }
+   ]
+  },
+  {
+   "item": "4.8",
+   "nombre": "Citofonía",
+   "monto_uf": 1944.27,
+   "pct": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.012936,
+    0.0,
+    0.0,
+    0.006468,
+    0.02,
+    0.02,
+    0.02,
+    0.049405,
+    0.06,
+    0.079405,
+    0.09,
+    0.09,
+    0.083532,
+    0.086468,
+    0.09,
+    0.09,
+    0.09,
+    0.070595,
+    0.034127,
+    0.007064,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "linea": null,
+   "items": [
+    {
+     "nombre": "Calle Principal, PK 0 a 100",
+     "unidad": "m",
+     "cantidad": 100,
+     "plano": [],
+     "semanas": [
+      27,
+      28
+     ]
+    },
+    {
+     "nombre": "Pasaje 4, PK 0 a 40",
+     "unidad": "m",
+     "cantidad": 40,
+     "plano": [],
+     "semanas": [
+      29
+     ]
+    },
+    {
+     "nombre": "Calle Principal, PK 380 a 500",
+     "unidad": "m",
+     "cantidad": 120,
+     "plano": [],
+     "semanas": [
+      30,
+      31
+     ]
+    },
+    {
+     "nombre": "Pasaje 2, PK 0 a 40",
+     "unidad": "m",
+     "cantidad": 40,
+     "plano": [],
+     "semanas": [
+      32
+     ]
+    },
+    {
+     "nombre": "Pasaje 3, PK 0 a 100",
+     "unidad": "m",
+     "cantidad": 100,
+     "plano": [],
+     "semanas": [
+      33,
+      34
+     ]
+    },
+    {
+     "nombre": "Calle Principal, PK 380 a 100",
+     "unidad": "m",
+     "cantidad": 280,
+     "plano": [],
+     "semanas": [
+      34,
+      35,
+      36
+     ]
+    },
+    {
+     "nombre": "Pasaje 5, PK 0 a 40",
+     "unidad": "m",
+     "cantidad": 40,
+     "plano": [],
+     "semanas": [
+      36
+     ]
+    }
+   ]
+  },
+  {
+   "item": "4.9",
+   "nombre": "Pavimentación",
+   "monto_uf": 12434.52,
+   "pct": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.02765,
+    0.0158,
+    0.0237,
+    0.0079,
+    0.0158,
+    0.00395,
+    0.05135,
+    0.052654,
+    0.041475,
+    0.04345,
+    0.029625,
+    0.0395,
+    0.0,
+    0.0,
+    0.0,
+    0.00474,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.01185,
+    0.01185,
+    0.010547,
+    0.011655,
+    0.02144,
+    0.023803,
+    0.034525,
+    0.034525,
+    0.045036,
+    0.050769,
+    0.091321,
+    0.078979,
+    0.047528,
+    0.027753,
+    0.071091,
+    0.050117,
+    0.019617
+   ],
+   "linea": null,
+   "items": [
+    {
+     "nombre": "Calle Principal, PK 0 a 100",
+     "unidad": "m",
+     "cantidad": 100,
+     "plano": [],
+     "semanas": [
+      27,
+      28,
+      29
+     ]
+    },
+    {
+     "nombre": "Pasaje 4, PK 0 a 40",
+     "unidad": "m",
+     "cantidad": 40,
+     "plano": [],
+     "semanas": [
+      30
+     ]
+    },
+    {
+     "nombre": "Calle Principal, PK 380 a 500",
+     "unidad": "m",
+     "cantidad": 120,
+     "plano": [],
+     "semanas": [
+      30,
+      31,
+      32
+     ]
+    },
+    {
+     "nombre": "Pasaje 2, PK 0 a 40",
+     "unidad": "m",
+     "cantidad": 40,
+     "plano": [],
+     "semanas": [
+      32
+     ]
+    },
+    {
+     "nombre": "Pasaje 3, PK 0 a 100",
+     "unidad": "m",
+     "cantidad": 100,
+     "plano": [],
+     "semanas": [
+      33,
+      34,
+      35
+     ]
+    },
+    {
+     "nombre": "Calle Principal, PK 380 a 100",
+     "unidad": "m",
+     "cantidad": 280,
+     "plano": [],
+     "semanas": [
+      36,
+      37,
+      38,
+      39,
+      40
+     ]
+    },
+    {
+     "nombre": "Pasaje 5, PK 0 a 40",
+     "unidad": "m",
+     "cantidad": 40,
+     "plano": [],
+     "semanas": [
+      40,
+      41,
+      42
+     ]
+    }
+   ]
+  },
+  {
+   "item": "4.10",
+   "nombre": "Señalética y demarcación",
+   "monto_uf": 332.52,
+   "pct": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.500002,
+    0.500002,
+    0.0
+   ],
+   "linea": null,
+   "items": []
+  },
+  {
+   "item": "4.11",
+   "nombre": "Muros de contención",
+   "monto_uf": 9900.24,
+   "pct": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.08,
+    0.08,
+    0.08,
+    0.08,
+    0.08,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.1,
+    0.0,
+    0.0
+   ],
+   "linea": null,
+   "items": []
+  }
+ ]
+}
