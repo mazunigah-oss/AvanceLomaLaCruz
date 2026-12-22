@@ -6,6 +6,8 @@ Lee la hoja "PROGRAMA FLUJO (base)"; nunca "AVANCE (INGRESO)", que trae el avanc
 - items: los tramos (terrazas, estanques) que el programa marca con X, con las semanas marcadas y su largo;
 - pct: % programado de la partida en cada semana, ponderado por monto UF (igual que la hoja "Programa Avance");
 - linea: la línea en metros de la tubería (cantidad y % semanal), para contrastar con la suma de los tramos.
+También deja en gantt_aguas_lluvias.csv (misma carpeta) las fechas de colectores y estanques: del lunes de la primera
+semana marcada al viernes de la última.
 Necesita openpyxl.
 """
 import json
@@ -64,6 +66,17 @@ def item(cap: int, texto: str, cantidad, ids: set[str]) -> dict | None:
     return None
 
 
+def gantt_aguas_lluvias(prog: dict) -> str:
+    """CSV elemento, inicio, fin de los elementos de aguas lluvias que tienen semana en el programa."""
+    lunes1 = date.fromisoformat(prog["lunes_semana_1"])
+    filas = ["elemento,inicio,fin"]
+    for i in next(p for p in prog["partidas"] if p["item"] == "4.2")["items"]:
+        ini = lunes1 + timedelta(days=7 * (i["semanas"][0] - 1))
+        fin = lunes1 + timedelta(days=7 * (i["semanas"][-1] - 1) + 4)
+        filas += [f"{e},{ini},{fin}" for e in i["plano"]]
+    return "\n".join(filas) + "\n"
+
+
 def main(xlsx: str, salida: str):
     ws = openpyxl.load_workbook(xlsx, data_only=True)[HOJA]
     data = Path(salida).parent
@@ -111,9 +124,10 @@ def main(xlsx: str, salida: str):
         malos = [i["nombre"] for i in partidas[c]["items"] if not i["plano"] or not set(i["plano"]) <= ids]
         if malos:
             print("Sin ubicar en el plano:", malos)
-    Path(salida).write_text(json.dumps(
-        {"programa": " ".join(re.sub(r"^[0-9a-f]{8}-", "", Path(xlsx).stem).replace("_", " ").split()), "lunes_semana_1": LUNES_SEM1.isoformat(), "semanas": N_SEM,
-         "partidas": list(partidas.values())}, ensure_ascii=False, indent=1), encoding="utf-8")
+    prog = {"programa": " ".join(re.sub(r"^[0-9a-f]{8}-", "", Path(xlsx).stem).replace("_", " ").split()),
+            "lunes_semana_1": LUNES_SEM1.isoformat(), "semanas": N_SEM, "partidas": list(partidas.values())}
+    Path(salida).write_text(json.dumps(prog, ensure_ascii=False, indent=1), encoding="utf-8")
+    (data / "gantt_aguas_lluvias.csv").write_text(gantt_aguas_lluvias(prog), encoding="utf-8")
 
 
 if __name__ == "__main__":
