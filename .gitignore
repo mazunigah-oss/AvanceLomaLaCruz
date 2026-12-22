@@ -5,3 +5,4 @@ __pycache__/
 data/estados_fundaciones_local.csv
 data/estados_alcantarillado_local.csv
 data/estados_aguas_lluvias_local.csv
+data/estados_movimiento_tierra_local.csv
