@@ -82,3 +82,9 @@ Sin el archivo `.streamlit/secrets.toml` corre en modo prueba (guarda en `data/e
 - Datos: `data/programa_urbanizacion.json`. Con cada versión nueva del programa de urbanización se regenera con `python3 -I herramientas/programa_urbanizacion.py <programa.xlsx> data/programa_urbanizacion.json` (necesita openpyxl). Lee solo la hoja `PROGRAMA FLUJO (base)`.
 - Semanas: SEM 23 = lunes 30 nov 2026. Completado = la última semana marcada con X es anterior a la elegida; En proceso = la semana elegida está entre la primera y la última marcada.
 - El programa asigna semana a 37 tramos de aguas servidas (842,63 m de 1.191,5 m); el resto se muestra como "Sin semana en el programa".
+
+## Movimiento de tierra
+- Va antes de Terrazas. Muestra un % por sitio completo (sin acceso, living ni fondo de patio) como mapa de calor: verde 100 %, amarillo menos de 100 % (más intenso con más avance), gris 0 %, blanco sin dato.
+- m³ reales y planificados, y semanas de excavación y relleno por terraza: `data/movimiento_tierra.json`. Con cada versión nueva del programa se regenera con `python3 -I herramientas/movimiento_tierra.py <programa.xlsx> data/movimiento_tierra.json` (necesita openpyxl). El planificado sale de `PROGRAMA FLUJO (base)` y el real de `AVANCE (INGRESO)`.
+- % planificado por sitio: 71,9 % (peso de la excavación en el monto de la partida) al cierre de la semana de excavación y 100 % al cierre de la semana de relleno. La terraza N del programa se toma como el sitio N.
+- % real por sitio: el programa no lo trae. Se carga en la app y queda en la hoja `estados_movimiento_tierra` (sitio, porcentaje, fecha, registrado, usuario), que la app crea sola. Mientras un sitio no tenga % cargado, se deduce 100 % si su terraza ya empezó (rayado en el plano, con * en la tabla), y si no, queda sin dato.

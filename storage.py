@@ -370,3 +370,37 @@ def guardar_estados_aguas_lluvias(cambios: list[dict], usuario: str = "") -> Non
         nuevo = pd.DataFrame(filas, columns=ESTADO_ALL_COLS)
         nuevo.to_csv(local, mode="a", header=not local.exists(), index=False)
     leer_estados_aguas_lluvias.clear()
+
+
+# ---------- movimiento de tierra ----------
+# Un % de avance por sitio (la terraza N del programa de urbanización es el sitio N del plano).
+# Hoja: estados_movimiento_tierra (sitio, porcentaje, fecha, registrado, usuario).
+ESTADO_MT_COLS = ["sitio", "porcentaje", "fecha", "registrado", "usuario"]
+
+
+@st.cache_data(ttl=60, show_spinner="Cargando datos…")
+def leer_estados_movimiento_tierra() -> pd.DataFrame:
+    if modo_sheets():
+        df = _registros(_hoja("estados_movimiento_tierra", ESTADO_MT_COLS))
+    else:
+        local = DATA / "estados_movimiento_tierra_local.csv"
+        df = pd.read_csv(local) if local.exists() else pd.DataFrame(columns=ESTADO_MT_COLS)
+    if df.empty:
+        return pd.DataFrame(columns=ESTADO_MT_COLS)
+    df = _limpiar_fund(df, ESTADO_MT_COLS)
+    df["porcentaje"] = pd.to_numeric(df["porcentaje"].astype(str).str.replace("%", "").str.replace(",", ".").str.strip(),
+                                     errors="coerce").clip(0, 100)
+    return df.dropna(subset=["porcentaje", "fecha"])
+
+
+def guardar_estados_movimiento_tierra(cambios: list[dict], usuario: str = "") -> None:
+    """cambios: [{sitio, porcentaje (0 a 100), fecha(date)}]"""
+    ahora = datetime.now(TZ).strftime("%Y-%m-%d %H:%M")
+    filas = [[c["sitio"], c["porcentaje"], c["fecha"].isoformat(), ahora, usuario] for c in cambios]
+    if modo_sheets():
+        _hoja("estados_movimiento_tierra", ESTADO_MT_COLS).append_rows(filas, value_input_option="RAW")
+    else:
+        local = DATA / "estados_movimiento_tierra_local.csv"
+        nuevo = pd.DataFrame(filas, columns=ESTADO_MT_COLS)
+        nuevo.to_csv(local, mode="a", header=not local.exists(), index=False)
+    leer_estados_movimiento_tierra.clear()

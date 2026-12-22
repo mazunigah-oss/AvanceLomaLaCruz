@@ -821,6 +821,233 @@ def pagina_programa_semanal():
     st.caption(f"Fuente: {prog['programa']}, hoja PROGRAMA FLUJO (base).")
 
 
+# ---------- hoja Movimiento de tierra ----------
+# Va antes de las terrazas. Un % por sitio completo (sin dividir en acceso, living y fondo de patio), pintado como mapa
+# de calor. Los m³ reales y planificados salen del programa (data/movimiento_tierra.json, que genera
+# herramientas/movimiento_tierra.py); el % real de cada sitio se carga en la app, porque el programa no lo trae.
+AMARILLOS = ("#FFF7D1", "#EDB100")       # de 1 % a 99 %
+DEDUCIDO, MEDIDO, SIN_DATO = "Deducido de Terrazas", "Cargado", "Sin dato"
+BLANCO_SIN_DATO = "#FFFFFF"
+
+
+def color_calor(p: float | None) -> str:
+    """Verde al 100 %; amarillo más intenso mientras más avance; gris sin empezar; blanco sin dato."""
+    if p is None or pd.isna(p):
+        return BLANCO_SIN_DATO
+    if p >= 100:
+        return COLOR["Listo"]
+    if p <= 0:
+        return COLOR["No iniciado"]
+    a, b = ([int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in AMARILLOS)
+    return "#" + "".join(f"{round(x + (y - x) * p / 100):02X}" for x, y in zip(a, b))
+
+
+def pct_txt(p, sin: str = "—") -> str:
+    return sin if p is None or pd.isna(p) else f"{_num(round(p, 1))} %"
+
+
+def semana_de(prog: dict, d: date) -> int:
+    return min(max((d - lunes_de(prog, 1)).days // 7 + 1, 0), len(prog["lineas"][0]["plan"]))
+
+
+def movimiento_tierra_por_sitio(prog: dict, medidos: pd.DataFrame, terrazas: pd.DataFrame, corte: date) -> pd.DataFrame:
+    """% real y planificado de cada sitio al corte. El planificado sube cuando el programa excava la terraza y llega a
+    100 % cuando la rellena. El real es el último % cargado; si no hay, 100 % cuando la terraza ya empezó."""
+    sem, peso = semana_de(prog, corte), 100 * prog["peso_excavacion"]
+    m = medidos[medidos["fecha"] <= corte].sort_values(["fecha", "registrado"]).groupby("sitio").tail(1).set_index("sitio")
+    t = terrazas[terrazas["fecha"] <= corte].sort_values(["fecha", "registrado"]).groupby("sitio").tail(1)
+    entregados = set(t.loc[t["estado"] != "No iniciado", "sitio"])
+    filas = []
+    for x in prog["terrazas"]:
+        s = x["sitio"]
+        if s in m.index:
+            real, origen = float(m.at[s, "porcentaje"]), MEDIDO
+        elif s in entregados:
+            real, origen = 100.0, DEDUCIDO
+        else:
+            real, origen = None, SIN_DATO
+        filas.append({"sitio": s, "real": real, "origen": origen,
+                      "plan": 100.0 if sem >= x["relleno"] else peso if sem >= x["excavacion"] else 0.0,
+                      "excavacion": x["excavacion"], "relleno": x["relleno"]})
+    return pd.DataFrame(filas).astype({"real": float})
+
+
+def mapa_movimiento_tierra(df: pd.DataFrame, columna: str, prog: dict, alto: int = 520) -> go.Figure:
+    by = {r.sitio: r for r in df.itertuples()}
+    vie = lambda s: fecha_txt(lunes_de(prog, s) + timedelta(days=4))
+
+    def sitios(fig: go.Figure):
+        for f in leer_plano():
+            if f["elemento"] != "sitio":
+                continue
+            r = by[f["sitio"]]
+            _poligono(fig, f["x"], f["y"], color_calor(getattr(r, columna)), BORDE_SITIO, 0.8,
+                      f"<b>Sitio {r.sitio}</b><br>Real: {pct_txt(r.real, SIN_DATO.lower())}"
+                      + (" (deducido de Terrazas, no medido)" if r.origen == DEDUCIDO else "")
+                      + f"<br>Planificado: {pct_txt(r.plan)}<br>Excavación: {vie(r.excavacion)}<br>Relleno: {vie(r.relleno)}")
+            if columna == "real" and r.origen == DEDUCIDO:      # rayado: verde que nadie midió
+                fig.data[-1].fillpattern = dict(shape="/", fgcolor="white", bgcolor=COLOR["Listo"], size=8, solidity=0.2)
+
+    def porcentajes(fig: go.Figure):
+        # el 100 % ya lo dice el verde: se escribe solo el % de lo que falta y "s/d" donde no hay dato
+        num = [n for n in leer_contexto()["numeros"] if not getattr(by[n["sitio"]], columna) >= 100]
+        valor = lambda n: getattr(by[n["sitio"]], columna)
+        fig.add_trace(go.Scatter(x=[n["x"] for n in num], y=[n["y"] for n in num], mode="text",
+                                 # dos líneas en blanco arriba: queda justo bajo el número del sitio
+                                 text=[" <br> <br>" + ("s/d" if pd.isna(valor(n)) else f"{valor(n):.0f} %") for n in num],
+                                 textposition="middle center", textfont=dict(size=10, color="#1F2328"),
+                                 hoverinfo="skip", showlegend=False))
+
+    return plano(alto=alto, debajo=sitios, extra=porcentajes)
+
+
+def simbologia_calor():
+    fila = lambda fondo, t: (f"<div style='margin-top:10px'><span style='display:inline-block;width:18px;height:18px;border-radius:"
+                             f"4px;background:{fondo};border:1px solid #B8BDC4;vertical-align:-4px;margin-right:8px'></span>{t}</div>")
+    st.markdown("<div style='padding:12px 14px;border-radius:10px;background:#F2F3F5;color:#1F2328'><b style='font-size:1.1rem'>"
+                "Simbología</b>" + fila(COLOR["Listo"], "Listo (100 %)")
+                + fila(f"repeating-linear-gradient(135deg,{COLOR['Listo']} 0 4px,white 4px 5px)", "Listo deducido, no medido")
+                + fila(f"linear-gradient(90deg,{AMARILLOS[0]},{AMARILLOS[1]})", "En proceso (menos de 100 %)")
+                + fila(COLOR["No iniciado"], "No iniciado (0 %)") + fila(BLANCO_SIN_DATO, "Sin dato (s/d)") + "</div>", unsafe_allow_html=True)
+
+
+def tabla_comparacion(filas: list[tuple], cabecera: str, totales: list[tuple]):
+    """Elemento | Real | Planificado, con los totales siempre a la vista al pie. Cada celda es (texto, avance 0 a 1):
+    verde claro si está completa y amarillo claro si va en proceso."""
+    borde = "border:0;border-bottom:1px solid #E3E6EA;padding:5px 12px"
+    cab = "position:sticky;top:0;background:#1F2328;color:white;border:0;padding:7px 12px"
+    pie = "background:#E9ECF0;color:#1F2328;border:0;padding:7px 12px;font-weight:700"
+
+    def celda(texto: str, avance: float | None) -> str:
+        if avance is None or pd.isna(avance) or avance <= 0:
+            return f"<td style='{borde};text-align:right;color:#8A9099'>{texto}</td>"
+        fondo = "#D5EEDC" if avance > 0.9999 else "#FBEFC4"
+        return f"<td style='{borde};text-align:right;background:{fondo};color:#1F2328'>{texto}</td>"
+
+    st.markdown(
+        "<div style='max-height:640px;overflow:auto;border:1px solid #D0D4DA;border-radius:8px'>"
+        "<table style='width:100%;border-collapse:separate;border-spacing:0;margin:0;font-size:0.92rem'>"
+        f"<thead><tr><th style='{cab};text-align:left'>{cabecera}</th><th style='{cab};text-align:right'>Real</th>"
+        f"<th style='{cab};text-align:right'>Planificado</th></tr></thead><tbody>"
+        + "".join(f"<tr><td style='{borde}'>{n}</td>{celda(*r)}{celda(*p)}</tr>" for n, r, p in filas)
+        + "</tbody><tfoot style='position:sticky;bottom:0'>"
+        + "".join(f"<tr><td style='{pie}'>{n}</td><td style='{pie};text-align:right'>{r}</td>"
+                  f"<td style='{pie};text-align:right'>{p}</td></tr>" for n, r, p in totales)
+        + "</tfoot></table></div>", unsafe_allow_html=True)
+
+
+def editar_movimiento_tierra(df: pd.DataFrame):
+    st.subheader("Actualizar Movimiento de tierra")
+    clave = st.secrets.get("clave_edicion", "") if storage.modo_sheets() else ""
+    if clave and not ss.autorizado:
+        pw = st.text_input("Clave para cargar información", type="password")
+        if pw == clave:
+            ss.autorizado = True
+            st.rerun()
+        elif pw:
+            st.error("Clave incorrecta.")
+        return
+    st.caption("Escribe el % de movimiento de tierra de cada sitio (0 a 100) y presiona **Cargar información**. Queda con "
+               f"fecha de corte **viernes {fecha_txt(CORTE_ACTUAL)}**. Un sitio deducido de Terrazas aparece vacío: "
+               "si escribes su %, ese valor reemplaza al deducido.")
+    actual = pd.DataFrame({"Sitio": df["sitio"], "Avance (%)": df["real"].where(df["origen"] == MEDIDO), "Origen": df["origen"]})
+    editado = st.data_editor(
+        actual, hide_index=True, width="stretch", height=900, key="editor", disabled=["Sitio", "Origen"],
+        column_config={"Sitio": st.column_config.NumberColumn("Sitio", width="small"),
+                       "Avance (%)": st.column_config.NumberColumn("Avance (%)", min_value=0, max_value=100, step=1)})
+    cambios = [{"sitio": int(s), "porcentaje": float(e), "fecha": CORTE_ACTUAL}
+               for s, a, e in zip(actual["Sitio"], actual["Avance (%)"], editado["Avance (%)"]) if not pd.isna(e) and e != a]
+    st.caption(f"**{len(cambios)}** cambios sin guardar.")
+    if st.button("Cargar información", type="primary", disabled=not cambios):
+        storage.guardar_estados_movimiento_tierra(cambios)
+        ss.pop("editor", None)
+        ss.guardado = True
+        st.rerun()
+    if ss.pop("guardado", None):
+        st.toast("Cambios guardados. El plano ya muestra el nuevo avance.", icon="✅")
+
+
+def pagina_movimiento_tierra():
+    prog = _json("movimiento_tierra.json")
+    try:
+        medidos = storage.leer_estados_movimiento_tierra()
+        terrazas = estados_terrazas_por_sitio(storage.leer_estados())
+    except Exception as e:  # problema de conexión con Google Sheets
+        st.error(f"No se pudo leer la planilla de Google.\n\nDetalle técnico: `{type(e).__name__}: {str(e)[:500]}`")
+        return
+    if not storage.modo_sheets():
+        st.warning("**Modo prueba.** La planilla de Google aún no está conectada: lo que cargues se borra cuando "
+                   "la app se reinicia.", icon="⚠️")
+    if ss.editando:
+        editar_movimiento_tierra(movimiento_tierra_por_sitio(prog, medidos, terrazas, CORTE_ACTUAL))
+        return
+
+    viernes_ = [lunes_de(prog, s) + timedelta(days=4) for s in range(1, len(prog["lineas"][0]["plan"]) + 1)]
+    corte = st.selectbox(
+        "Movimiento de tierra al corte del viernes", viernes_,
+        index=viernes_.index(min(max(CORTE_ACTUAL, viernes_[0]), viernes_[-1])),
+        format_func=lambda d: f"Viernes {fecha_txt(d)} · SEM {semana_de(prog, d)}"
+                              + (" · corte de esta semana" if d == CORTE_ACTUAL else ""))
+    df = movimiento_tierra_por_sitio(prog, medidos, terrazas, corte)
+    sem, ultima = semana_de(prog, corte), prog["semana_real"]
+    hay_real = sem <= ultima             # el informe trae m³ reales solo hasta su última semana ingresada
+    m3 = lambda l, c: l["m3"] * sum(l[c][:sem])
+    total = sum(l["m3"] for l in prog["lineas"])
+    real, plan = sum(m3(l, "real") for l in prog["lineas"]), sum(m3(l, "plan") for l in prog["lineas"])
+    ver_real = lambda v: v if hay_real else "—"
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Total real", ver_real(f"{_num(round(real))} m³"))
+    c2.metric("Total planificado", f"{_num(round(plan))} m³")
+    c3.metric("% real", ver_real(pct_txt(100 * real / total)),
+              delta=f"{100 * (real - plan) / total:.1f} puntos".replace(".", ",") if hay_real else None)
+    c4.metric("% planificado", pct_txt(100 * plan / total))
+    if not hay_real:
+        st.info(f"El programa trae m³ reales hasta la SEM {ultima} (viernes {fecha_txt(viernes_[ultima - 1])}). "
+                "Para esta semana se muestra solo lo planificado.")
+
+    vista = st.segmented_control("Vista", ["Real vs Planificado", "Tablas"], default="Real vs Planificado", key="vista_mt",
+                                 label_visibility="collapsed") or "Real vs Planificado"
+    n = df["origen"].value_counts()
+    if vista == "Real vs Planificado":
+        a, b, c = st.columns([5, 5, 2])
+        with a:
+            st.markdown(f"#### Real al viernes {fecha_txt(corte)}")
+            st.plotly_chart(mapa_movimiento_tierra(df, "real", prog), width="stretch", key="m_mt_real")
+        with b:
+            st.markdown("#### Planificado")
+            st.plotly_chart(mapa_movimiento_tierra(df, "plan", prog), width="stretch", key="m_mt_plan")
+        with c:
+            st.write("")
+            simbologia_calor()
+        st.caption(f"% real por sitio: {n.get(MEDIDO, 0)} cargados, {n.get(DEDUCIDO, 0)} deducidos y {n.get(SIN_DATO, 0)} "
+                   "sin dato. El programa trae el avance real solo en m³ totales. **Deducido**: el sitio ya tiene su terraza "
+                   "en proceso o lista, así que se toma su movimiento de tierra como terminado, pero nadie lo midió.")
+    else:
+        a, b = st.columns(2)
+        with a:
+            st.markdown("#### Por línea (m³)")
+            tabla_comparacion(
+                [(l["nombre"], (ver_real(_num(round(m3(l, "real"))) + " m³"), m3(l, "real") / l["m3"] if hay_real else None),
+                  (_num(round(m3(l, "plan"))) + " m³", m3(l, "plan") / l["m3"])) for l in prog["lineas"]], "Línea",
+                [(f"Total (m³) de {_num(round(total))}", ver_real(_num(round(real))), _num(round(plan))),
+                 ("% de avance", ver_real(pct_txt(100 * real / total)), pct_txt(100 * plan / total))])
+        with b:
+            st.markdown("#### Por sitio (%)")
+            tabla_comparacion(
+                [(f"Sitio {r.sitio}", (pct_txt(r.real, SIN_DATO) + ("*" if r.origen == DEDUCIDO else ""), r.real / 100),
+                  (pct_txt(r.plan), r.plan / 100))
+                 for r in df.itertuples()], "Sitio",
+                [("Total (sitios) de 48", _num(round(df["real"].sum() / 100, 1)), _num(round(df["plan"].sum() / 100, 1))),
+                 ("% de avance", pct_txt(df["real"].sum() / len(df)), pct_txt(df["plan"].mean()))])
+            st.caption(f"* Deducido de Terrazas, no medido. Los {n.get(SIN_DATO, 0)} sitios sin dato suman 0 en el total real. "
+                       "Un sitio al 50 % suma medio sitio.")
+    peso = pct_txt(100 * prog["peso_excavacion"])
+    st.caption(f"Planificado por sitio: {peso} al cierre de la semana en que el programa excava la terraza y 100 % al cierre de "
+               f"la semana en que la rellena ({peso} es lo que pesa la excavación en el monto de la partida). "
+               f"Fuente: {prog['programa']}. La terraza N del programa se toma como el sitio N del plano.")
+
+
 # ---------- estado de la sesión ----------
 ss = st.session_state
 ss.setdefault("frente", "terrazas")
@@ -833,11 +1060,15 @@ def ir_a(frente: str):
     ss.frente = frente
     ss.editando = False
     ss.pop("editor", None)
+    # al volver de una hoja que no muestra el selector de vista, Streamlit lo deja sin selección y no se dibujaba nada
+    ss.vista = ss.get("vista") or "Real vs Gantt"
 
 
 # ---------- barra lateral ----------
 with st.sidebar:
     st.markdown("### Frentes de obra")
+    st.button("Movimiento de tierra", type="primary" if ss.frente == "mov_tierra" else "secondary", width="stretch",
+              on_click=ir_a, args=("mov_tierra",))
     st.button("Estado Terrazas", type="primary" if ss.frente == "terrazas" else "secondary", width="stretch",
               on_click=ir_a, args=("terrazas",))
     st.button("Estado Muros", type="primary" if ss.frente == "muros" else "secondary", width="stretch",
@@ -874,6 +1105,12 @@ if ss.frente == "info_obra":
 if ss.frente == "programa":
     st.markdown("<h1 style='margin-bottom:0'>Loma La Cruz</h1>", unsafe_allow_html=True)
     pagina_programa_semanal()
+    st.stop()
+
+# ---------- hoja Movimiento de tierra (% por sitio, no usa los estados Listo / En proceso) ----------
+if ss.frente == "mov_tierra":
+    st.markdown("<h1 style='margin-bottom:0'>Loma La Cruz</h1>", unsafe_allow_html=True)
+    pagina_movimiento_tierra()
     st.stop()
 
 MUROS = ss.frente == "muros"
