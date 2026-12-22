@@ -277,7 +277,7 @@ def leer_gantt_alcantarillado() -> pd.DataFrame:
             df = _registros(_hoja("gantt_alcantarillado", GANTT_ALC_COLS))
             if not df.empty:
                 df = _limpiar_alc(df, GANTT_ALC_COLS).dropna(subset=["inicio", "fin"])
-    if df.empty:  # aún sin programa: data/gantt_alcantarillado.csv (vacío por ahora)
+    if df.empty:  # sin hoja gantt_alcantarillado: usa el programa incluido en la app
         df = _limpiar_alc(pd.read_csv(DATA / "gantt_alcantarillado.csv", dtype=str), GANTT_ALC_COLS)
     return df
 
@@ -342,7 +342,7 @@ def leer_gantt_aguas_lluvias() -> pd.DataFrame:
             df = _registros(_hoja("gantt_aguas_lluvias", GANTT_ALL_COLS))
             if not df.empty:
                 df = _limpiar_all(df, GANTT_ALL_COLS).dropna(subset=["inicio", "fin"])
-    if df.empty:  # aún sin programa: data/gantt_aguas_lluvias.csv (vacío por ahora)
+    if df.empty:  # sin hoja gantt_aguas_lluvias: usa las fechas del programa de urbanización (colectores y estanques)
         df = _limpiar_all(pd.read_csv(DATA / "gantt_aguas_lluvias.csv", dtype=str), GANTT_ALL_COLS)
     return df
 

@@ -41,9 +41,11 @@ y permite actualizar el estado desde una tabla por sitio. Los datos se guardan e
 ## Cómo se compara
 - **Corte semanal**: el avance se mira al viernes de cada semana. El corte cambia el viernes a las 12:00 (hora de Chile): lo cargado desde un viernes a las 12:00 hasta el viernes siguiente a las 12:00 se guarda con la fecha del primer viernes (por ejemplo, el viernes 18 dic 2026 la página sigue en el corte del 11 dic hasta las 12:00). La página abre en el corte de la semana actual y deja elegir otros viernes.
 - **Terrazas por sitio**: el estado de terrazas se presenta por sitio. El sitio está *Listo* cuando su acceso y su living están listos, *En proceso* si alguna empezó. La Gantt del sitio va del primer inicio al último fin de esas dos terrazas. Al cargar un sitio se guarda el mismo estado para acceso y living en la hoja `estados`. En el plano el color del sitio va en acceso y living; el fondo de patio (sin fechas aún) se ve en blanco.
-- **Según Gantt**: al viernes elegido, un sitio (o tramo de muro, o fundación) está *No iniciado* antes del inicio, *En proceso* entre inicio y fin, *Listo* desde el fin.
+- **Planificado**: al viernes elegido, un sitio (o tramo de muro, o fundación) está *No iniciado* antes del inicio, *En proceso* entre inicio y fin, *Listo* desde el fin.
 - **Real**: último estado cargado con fecha de corte igual o anterior a la elegida (las hojas de estados guardan el historial completo).
 - **Diferencias**: Coincide, Atrasado (real detrás del plan), Adelantado, No iniciado.
+
+- **Tabla (real | planificado)**: una fila por tramo, sitio o elemento con su cantidad, y al pie el total y el % de avance. Lo que está *En proceso* o *Listo* suma su cantidad completa. Unidades: alcantarillado, colectores, drenes y muros en m; terrazas en m² (acceso + living); fundaciones, estanques y sumideros por unidad. Muros y terrazas se miden en el plano (25 unidades = 1 m).
 
 ## Probar en tu computador
 ```
@@ -74,7 +76,7 @@ Sin el archivo `.streamlit/secrets.toml` corre en modo prueba (guarda en `data/e
   - 27 tramos de colector entre cámaras o hasta un estanque, nombrados en el sentido del escurrimiento (`COL 4-5`, `COL 11-E1`; entre la C.I. 1 decantadora y la 18 hay dos tuberías: `COL 1D-18Q` descarga de caudal controlado y `COL 1D-18V` vertedero de seguridad).
   - 4 estanques de retención (`EST 1` … `EST 4`).
   - 15 sumideros dobles S3 con su descarga (`SUM 4`, `SUM 14a`…), nombrados por la cámara a la que descargan.
-- Gantt: aún sin programa (`data/gantt_aguas_lluvias.csv` vacío). Si la planilla tiene una hoja `gantt_aguas_lluvias` (elemento, inicio, fin), se usa esa.
+- Fechas planificadas: `data/gantt_aguas_lluvias.csv`, con los colectores y estanques que tienen semana en el programa de urbanización (lunes de la primera a viernes de la última); lo genera `herramientas/programa_urbanizacion.py`. Drenes y sumideros no vienen en el programa. Si la planilla tiene una hoja `gantt_aguas_lluvias` (elemento, inicio, fin), se usa esa.
 - Estados: hoja `estados_aguas_lluvias` (elemento, estado, fecha, registrado, usuario), la crea la app sola al primer uso.
 
 ## Programa semanal (solo lo planificado)
