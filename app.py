@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -19,7 +20,7 @@ st.set_page_config(page_title="Loma La Cruz · Avance de obra", page_icon="🏗�
 ESTADOS = ["No iniciado", "En proceso", "Listo"]
 RANGO = {e: i for i, e in enumerate(ESTADOS)}
 COLOR = {
-    "Listo": "#3BAA5C", "En proceso": "#F2C94C", "No iniciado": "#C9CDD2", "Sin Gantt": "#EEEEEE",
+    "Listo": "#3BAA5C", "En proceso": "#F2C94C", "No iniciado": "#C9CDD2", "Sin fecha": "#EEEEEE",
     "Coincide": "#3BAA5C", "Atrasado": "#E0605E", "Adelantado": "#3AAEF0",
 }
 AHORA = datetime.now(ZoneInfo("America/Santiago"))
@@ -96,6 +97,8 @@ def leer_aguas_lluvias() -> dict:
 
 TIPO_ALL = {"dren": "Dren fondo de patio", "colector": "Colector", "estanque": "Estanque de retención",
             "sumidero": "Sumidero"}
+PLURAL_ALL = {"dren": "drenes de fondo de patio", "colector": "tramos de colector", "estanque": "estanques",
+              "sumidero": "sumideros"}
 
 
 def base_aguas_lluvias() -> pd.DataFrame:
@@ -138,9 +141,94 @@ def base_muros() -> pd.DataFrame:
                           "dibujado": bool(t["partes"])} for t in leer_muros()])
 
 
+UNID_POR_M = 25.0   # unidades del plano por metro (mediana de los 48 sitios contra su superficie oficial)
+
+
+@st.cache_data
+def m2_terrazas(version: float) -> dict[int, float]:
+    """Superficie de acceso + living de cada sitio, medida en el plano."""
+    out: dict[int, float] = {}
+    for f in leer_plano():
+        if f["elemento"] in ("acceso", "living"):
+            x, y = f["x"], f["y"]
+            area = abs(sum(x[i - 1] * y[i] - x[i] * y[i - 1] for i in range(len(x)))) / 2
+            out[f["sitio"]] = out.get(f["sitio"], 0) + area / UNID_POR_M ** 2
+    return out
+
+
+def metros_muros() -> dict[str, float]:
+    """Largo de cada tramo de muro, medido en el plano."""
+    return {t["id"]: sum(math.dist(p, q) for linea in t["partes"] for p, q in zip(linea, linea[1:])) / UNID_POR_M
+            for t in leer_muros()}
+
+
+def cantidades(df: pd.DataFrame, frente: str) -> pd.DataFrame:
+    """Agrega a cada elemento lo que usa la tabla real | planificado: fila (nombre), grupo, cantidad y unidad."""
+    d = df.copy()
+    if frente == "muros":
+        d = d.sort_values(["zona", "sitio", "tramo"])
+        d["fila"] = "Muro " + d["muro"]
+        d["grupo"] = d["zona"].map({"casa": "Zona casa", "patio": "Fondo de patio"})
+        d["cantidad"], d["unidad"] = d["tramo"].map(metros_muros()), "m"
+    elif frente == "alcantarillado":
+        d["fila"], d["grupo"], d["cantidad"], d["unidad"] = d["nombre"], "", d["largo"], "m"
+    elif frente == "aguas_lluvias":
+        d["fila"], d["grupo"] = d["nombre"], d["tipo"].map(TIPO_ALL)
+        lineal = d["tipo"].isin(["dren", "colector"])
+        d["cantidad"], d["unidad"] = d["largo"].where(lineal, 1.0), lineal.map({True: "m", False: "un"})
+        d = d.sort_values("grupo", key=lambda g: g.map({v: i for i, v in enumerate(
+            TIPO_ALL[t] for t in ("colector", "estanque", "dren", "sumidero"))}), kind="stable")
+    else:
+        d = d.sort_values("sitio")
+        d["fila"], d["grupo"] = "Sitio " + d["sitio"].astype(str), ""
+        if frente == "fundaciones":
+            d["cantidad"], d["unidad"] = 1.0, "un"
+        else:
+            d["cantidad"] = d["sitio"].map(m2_terrazas((DATA_DIR / "plano.json").stat().st_mtime))
+            d["unidad"] = "m²"
+    d["cantidad"] = d["cantidad"].astype(float).round(1)
+    return d
+
+
+def tabla_real_planificado(d: pd.DataFrame, columna: str) -> str:
+    """Tabla HTML de un grupo: nombre | real | planificado, con los totales y los % siempre a la vista al pie.
+    Lo que está en proceso o listo suma su cantidad completa (Fer, 22 dic 2026)."""
+    unidad, total = d["unidad"].iloc[0], d["cantidad"].sum()
+    hay_plan = (d["plan"] != "Sin fecha").any()
+    fondo = {"Listo": "#D5EEDC", "En proceso": "#FBEFC4"}
+    borde = "border:0;border-bottom:1px solid #E3E6EA;padding:5px 12px"
+
+    def celda(estado: str, cantidad: float) -> str:
+        if estado in fondo:
+            return (f"<td style='{borde};text-align:right;background:{fondo[estado]};color:#1F2328'>"
+                    f"<b>{_num(cantidad)} {unidad}</b> · {estado}</td>")
+        return f"<td style='{borde};text-align:right;color:#8A9099'>{'Sin fecha' if estado == 'Sin fecha' else '—'}</td>"
+
+    def suma(col: str) -> float:
+        return d.loc[d[col].isin(["En proceso", "Listo"]), "cantidad"].sum()
+
+    real, plan = suma("real"), suma("plan")
+    pct = lambda v: f"{100 * v / total:.1f} %".replace(".", ",") if total else "—"
+    filas = "".join(f"<tr><td style='{borde}'>{r.fila}</td>{celda(r.real, r.cantidad)}{celda(r.plan, r.cantidad)}</tr>"
+                    for r in d.itertuples())
+    cab = "position:sticky;top:0;background:#1F2328;color:white;border:0;padding:7px 12px"
+    pie = "background:#E9ECF0;color:#1F2328;border:0;padding:7px 12px;font-weight:700"
+    fila_pie = lambda nombre, a, b: (f"<tr><td style='{pie}'>{nombre}</td><td style='{pie};text-align:right'>{a}</td>"
+                                     f"<td style='{pie};text-align:right'>{b}</td></tr>")
+    return (
+        "<div style='max-height:640px;overflow:auto;border:1px solid #D0D4DA;border-radius:8px'>"
+        "<table style='width:100%;border-collapse:separate;border-spacing:0;margin:0;font-size:0.92rem'>"
+        f"<thead><tr><th style='{cab};text-align:left'>{columna}</th><th style='{cab};text-align:right'>Real</th>"
+        f"<th style='{cab};text-align:right'>Planificado</th></tr></thead><tbody>{filas}</tbody>"
+        "<tfoot style='position:sticky;bottom:0'>"
+        + fila_pie(f"Total ({unidad}) de {_num(total)}", f"{_num(real)} {unidad}",
+                   f"{_num(plan)} {unidad}" if hay_plan else "Sin programa")
+        + fila_pie("% de avance", pct(real), pct(plan) if hay_plan else "—") + "</tfoot></table></div>")
+
+
 def estado_a_fecha(base: pd.DataFrame, gantt: pd.DataFrame, estados: pd.DataFrame, corte: date,
                    clave: list[str]) -> pd.DataFrame:
-    """Una fila por elemento (sitio o tramo de muro): estado según Gantt, estado real y comparación al corte."""
+    """Una fila por elemento (sitio o tramo de muro): estado planificado, estado real y comparación al corte."""
     g = gantt[clave + ["inicio", "fin"]].drop_duplicates(clave, keep="last")
     df = base.merge(g, on=clave, how="left")
 
@@ -152,14 +240,14 @@ def estado_a_fecha(base: pd.DataFrame, gantt: pd.DataFrame, estados: pd.DataFram
 
     def plan(r):
         if pd.isna(r["inicio"]) or pd.isna(r["fin"]):
-            return "Sin Gantt"
+            return "Sin fecha"
         return "No iniciado" if corte < r["inicio"] else "En proceso" if corte < r["fin"] else "Listo"
 
     df["plan"] = df.apply(plan, axis=1)
 
     def comp(r):
-        if r["plan"] == "Sin Gantt":
-            return "Sin Gantt"
+        if r["plan"] == "Sin fecha":
+            return "Sin fecha"
         if r["real"] == r["plan"]:
             return "No iniciado" if r["real"] == "No iniciado" else "Coincide"
         return "Atrasado" if RANGO[r["real"]] < RANGO[r["plan"]] else "Adelantado"
@@ -256,8 +344,8 @@ def plano(terraza=None, casa=None, muros=None, alto: int = 470, extra=None, anch
 
 
 def _detalle(r, columna: str) -> str:
-    return ((f"<br>Gantt: {fecha_txt(r.inicio)} → {fecha_txt(r.fin)}" if r.plan != "Sin Gantt" else "<br>Sin fechas en la Gantt")
-            + f"<br>Según Gantt: {r.plan}<br>Real: {r.real}"
+    return ((f"<br>Fechas planificadas: {fecha_txt(r.inicio)} → {fecha_txt(r.fin)}" if r.plan != "Sin fecha" else "<br>Sin fechas planificadas")
+            + f"<br>Planificado: {r.plan}<br>Real: {r.real}"
             + (f" (desde {fecha_txt(r.desde)})" if not pd.isna(r.desde) else "")
             + (f"<br><b>{r.comparacion}</b>" if columna == "comparacion" else ""))
 
@@ -270,10 +358,10 @@ def mapa_terrazas(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
     def terraza(f):
         r = by.get(f["sitio"])
         if f["elemento"] == "fondo_patio":
-            return COLOR["Sin Gantt"], f"<b>Sitio {f['sitio']} · fondo de patio</b><br>Aún sin fechas en la Gantt"
+            return COLOR["Sin fecha"], f"<b>Sitio {f['sitio']} · fondo de patio</b><br>Aún sin fechas planificadas"
         titulo = f"<b>Sitio {f['sitio']} · acceso y living</b><br>Casa {f['tipo']}"
         if r is None:
-            return COLOR["Sin Gantt"], titulo
+            return COLOR["Sin fecha"], titulo
         return COLOR.get(getattr(r, columna), "#EEEEEE"), titulo + _detalle(r, columna)
 
     return plano(terraza=terraza, alto=alto)
@@ -290,7 +378,7 @@ def mapa_muros(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
         zona = "zona casa" if t["zona"] == "casa" else "zona patio"
         # mismo trazo continuo en todos los planos (zona casa y fondo de patio); sin fechas en la Gantt se pinta
         # gris como "No iniciado" (el detalle queda en el cuadro al pasar el mouse)
-        color = COLOR["No iniciado"] if valor == "Sin Gantt" else COLOR.get(valor, "#9AA0A6")
+        color = COLOR["No iniciado"] if valor == "Sin fecha" else COLOR.get(valor, "#9AA0A6")
         muros.append((t["partes"], color, f"<b>Muro {t['muro']} · {zona}</b><br>Sitio {t['sitio']}" + _detalle(r, columna)))
     return plano(muros=muros, alto=alto)
 
@@ -303,7 +391,7 @@ def mapa_alcantarillado(df: pd.DataFrame, columna: str, alto: int = 470) -> go.F
     for t in red["tramos"]:
         r = by[storage._tramo_alc(t["id"])]
         valor = getattr(r, columna)
-        color = COLOR["No iniciado"] if valor == "Sin Gantt" else COLOR.get(valor, "#9AA0A6")
+        color = COLOR["No iniciado"] if valor == "Sin fecha" else COLOR.get(valor, "#9AA0A6")
         tramos.append((t["partes"], color, f"<b>Tramo C.I. {t['desde']} → C.I. {t['hasta']}</b><br>{t['largo']:.0f} m · PVC D=200 mm"
                        + _detalle(r, columna)))
 
@@ -332,7 +420,7 @@ def mapa_aguas_lluvias(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Fi
     for e in red["elementos"]:
         r = by[storage._elemento_all(e["id"])]
         valor = getattr(r, columna)
-        color = COLOR["No iniciado"] if valor == "Sin Gantt" else COLOR.get(valor, "#9AA0A6")
+        color = COLOR["No iniciado"] if valor == "Sin fecha" else COLOR.get(valor, "#9AA0A6")
         texto = (f"<b>{e['nombre']}</b>" + (f"<br>{e['detalle']}" if e.get("detalle") else "")
                  + (f"<br>{e['largo']:.0f} m" if e["largo"] and e["tipo"] in ("dren", "colector") else "")
                  + (f"<br>Descarga {e['largo']:.0f} m" if e["largo"] and e["tipo"] == "sumidero" else "")
@@ -1176,12 +1264,12 @@ else:
     df = estado_a_fecha(base_sitios(), gantt, estados, corte, ["sitio"])
     mapa = mapa_fundaciones if FUND else mapa_terrazas
 
-con_gantt = df[df["plan"] != "Sin Gantt"]
+con_gantt = df[df["plan"] != "Sin fecha"]
 n_gantt = len(con_gantt)
 listo_real = int((con_gantt["real"] == "Listo").sum())
 listo_plan = int((con_gantt["plan"] == "Listo").sum())
 cnt = df["comparacion"].value_counts().to_dict()
-sin_gantt = df[df["plan"] == "Sin Gantt"]
+sin_gantt = df[df["plan"] == "Sin fecha"]
 
 if not storage.modo_sheets():
     st.warning("**Modo prueba.** La planilla de Google aún no está conectada: lo que cargues se borra cuando "
@@ -1191,10 +1279,10 @@ if MUROS:
     if len(sin_gantt):
         zonas = sorted(sin_gantt["zona"].unique())
         if zonas == ["patio"]:
-            avisos.append("los muros de fondo de patio no tienen fechas en la carta Gantt (salen en gris en el plano "
-                          "según Gantt y no cuentan en la comparación)")
+            avisos.append("los muros de fondo de patio no tienen fechas planificadas (salen en gris en el plano "
+                          "planificado y no cuentan en la comparación)")
         else:
-            avisos.append("sin fechas en la Gantt: " + ", ".join(sin_gantt["tramo"]))
+            avisos.append("sin fechas planificadas: " + ", ".join(sin_gantt["tramo"]))
     nd = df.loc[~df["dibujado"], "tramo"].tolist()
     if nd:
         avisos.append("no se pudieron ubicar en el plano actual: " + ", ".join(nd) + " (sí aparecen en la tabla)")
@@ -1202,20 +1290,22 @@ if MUROS:
         st.info("Muros: " + "; ".join(avisos) + ".")
 elif ALC:
     if len(sin_gantt) == len(df):
-        st.info("Alcantarillado: aún no está cargado el programa (carta Gantt), por eso el plano según Gantt sale gris "
+        st.info("Alcantarillado: aún no está cargado el programa, por eso el plano planificado sale gris "
                 "y no hay comparación. El estado real corresponde al protocolo de rellenos controlados de cada tramo.")
     elif len(sin_gantt):
-        st.info(f"Alcantarillado: {len(sin_gantt)} tramos no aparecen en el programa (salen grises en el plano según "
-                "Gantt y no cuentan en la comparación): " + ", ".join(sin_gantt["tramo"]) + ".")
+        st.info(f"Alcantarillado: {len(sin_gantt)} tramos no aparecen en el programa (salen grises en el plano "
+                "planificado y no cuentan en la comparación): " + ", ".join(sin_gantt["tramo"]) + ".")
 elif ALL:
     if len(sin_gantt) == len(df):
-        st.info("Aguas lluvias: aún no está cargado el programa (carta Gantt), por eso el plano según Gantt sale gris "
+        st.info("Aguas lluvias: aún no está cargado el programa, por eso el plano planificado sale gris "
                 "y no hay comparación.")
     elif len(sin_gantt):
-        st.info(f"Aguas lluvias: {len(sin_gantt)} elementos no aparecen en el programa (salen grises en el plano según "
-                "Gantt y no cuentan en la comparación): " + ", ".join(sin_gantt["elemento"]) + ".")
+        faltan = [f"{len(g)} de {int((df['tipo'] == t).sum())} {PLURAL_ALL[t]}"
+                  + (f" ({', '.join(g['elemento'])})" if len(g) <= 3 else "") for t, g in sin_gantt.groupby("tipo", sort=False)]
+        st.info("Aguas lluvias: el programa no trae fechas para " + ", ".join(faltan)
+                + " (salen grises en el plano planificado y no cuentan en las diferencias).")
 elif len(sin_gantt):
-    st.info("Sin fechas en la carta Gantt (no cuentan en la comparación): sitio "
+    st.info("Sin fechas planificadas (no cuentan en la comparación): sitio "
             + ", ".join(map(str, sorted(sin_gantt["sitio"]))) + ".")
 
 c1, c2, c3, c4 = st.columns(4)
@@ -1227,21 +1317,21 @@ if ALL and n_gantt == 0:   # sin programa todavía: se muestra solo el avance re
     c2.metric("Colector listo (real)", metros("colector"), help=f"Tramos: {cuenta('colector')}")
     c3.metric("Estanques y sumideros listos", f"{cuenta('estanque')} · {cuenta('sumidero')}",
               help="Estanques de retención · sumideros dobles")
-    c4.metric("Según Gantt", "Sin programa")
+    c4.metric("Planificado", "Sin programa")
 elif ALC and n_gantt == 0:   # sin programa todavía: se muestra solo el avance real
     listo = df["real"] == "Listo"
     c1.metric("Tramos listos (real)", f"{int(listo.sum())} / {len(df)}",
               help="Tramos entre cámaras con el protocolo de rellenos controlados terminado.")
     c2.metric("Metros listos", f"{df.loc[listo, 'largo'].sum():,.0f} / {df['largo'].sum():,.0f} m".replace(",", "."))
     c3.metric("Tramos en proceso", int((df["real"] == "En proceso").sum()))
-    c4.metric("Según Gantt", "Sin programa")
+    c4.metric("Planificado", "Sin programa")
 else:
     elem = "Tramos de muro listos" if MUROS else "Tramos listos" if ALC else "Elementos listos" if ALL else "Fundaciones listas" if FUND else "Sitios con terrazas listas"
     a_ = "a" if FUND else "o"
-    c1.metric(f"{elem} (real)", f"{listo_real} / {n_gantt}", help="Solo los que tienen fechas en la carta Gantt."
+    c1.metric(f"{elem} (real)", f"{listo_real} / {n_gantt}", help="Solo los que tienen fechas planificadas."
               + ("" if MUROS or FUND or ALC or ALL else " Un sitio está listo cuando su acceso y su living están listos."))
-    c2.metric(f"List{a_}s según Gantt", f"{listo_plan} / {n_gantt}",
-              delta=listo_real - listo_plan, delta_color="normal", help="El número de abajo es la diferencia real menos Gantt.")
+    c2.metric(f"List{a_}s (planificado)", f"{listo_plan} / {n_gantt}",
+              delta=listo_real - listo_plan, delta_color="normal", help="El número de abajo es la diferencia real menos planificado.")
     c3.metric(f"Atrasad{a_}s", cnt.get("Atrasado", 0))
     c4.metric(f"Adelantad{a_}s", cnt.get("Adelantado", 0))
 
@@ -1334,7 +1424,7 @@ if ss.editando:
 # ---------- vistas ----------
 vista = st.segmented_control("Vista", ["Real vs Gantt", "Diferencias", "Tabla por sitio"], key="vista",
                              label_visibility="collapsed",
-                             format_func=lambda v: ("Tabla por tramo" if ALC else "Tabla por elemento" if ALL else v) if v == "Tabla por sitio" else v)
+                             format_func=lambda v: "Real vs Planificado" if v == "Real vs Gantt" else ("Tabla por tramo" if ALC else "Tabla por elemento" if ALL else "Tabla por muro" if MUROS else v) if v == "Tabla por sitio" else v)
 
 if vista == "Real vs Gantt":
     a, b, c = st.columns([5, 5, 2])
@@ -1342,7 +1432,7 @@ if vista == "Real vs Gantt":
         st.markdown(f"#### Estado al viernes {fecha_txt(corte)}")
         st.plotly_chart(mapa(df, "real"), width="stretch", key="m_real")
     with b:
-        st.markdown("#### Estado según Gantt")
+        st.markdown("#### Planificado")
         st.plotly_chart(mapa(df, "plan"), width="stretch", key="m_plan")
     with c:
         st.write("")
@@ -1354,10 +1444,10 @@ if vista == "Real vs Gantt":
             st.caption("Drenes de fondo de patio (borde de los sitios) y colectores (calles) como líneas; estanques de "
                        "retención como rectángulos; sumideros como cuadrados con su descarga. Los círculos son cámaras.")
         elif MUROS:
-            st.caption("El fondo de patio aún no tiene fechas en la Gantt, por eso sale gris en el plano según Gantt.")
+            st.caption("El fondo de patio aún no tiene fechas planificadas, por eso sale gris en el plano planificado.")
         elif not FUND:
             st.caption("El color de cada sitio va en su acceso y su living. El fondo de patio aún no tiene fechas "
-                       "en la Gantt, por eso se ve en blanco.")
+                       "planificadas, por eso se ve en blanco.")
     _, mid, _ = st.columns([2, 1, 2])
     mid.button("Comparar", type="primary", width="stretch",
                on_click=lambda: ss.update(vista="Diferencias"))
@@ -1365,7 +1455,7 @@ if vista == "Real vs Gantt":
 elif vista == "Diferencias":
     a, c = st.columns([8, 2])
     with a:
-        st.markdown(f"#### Real comparado con la Gantt · viernes {fecha_txt(corte)}")
+        st.markdown(f"#### Real comparado con lo planificado · viernes {fecha_txt(corte)}")
         st.plotly_chart(mapa(df, "comparacion", alto=620), width="stretch", key="m_dif")
     with c:
         st.write("")
@@ -1375,84 +1465,54 @@ elif vista == "Diferencias":
         elif ALL:
             st.caption("Los elementos que no están en el programa salen grises en esta vista.")
         elif MUROS:
-            st.caption("El fondo de patio aún no tiene fechas en la Gantt, por eso sale gris en el plano según Gantt.")
+            st.caption("El fondo de patio aún no tiene fechas planificadas, por eso sale gris en el plano planificado.")
         elif not FUND:
             st.caption("El color de cada sitio va en su acceso y su living. El fondo de patio aún no tiene fechas "
-                       "en la Gantt, por eso se ve en blanco.")
-
-elif ALC:
-    st.markdown(f"#### Estado Alcantarillado por tramo · viernes {fecha_txt(corte)}")
-    tabla = pd.DataFrame({
-        "Tramo": df["nombre"], "Largo (m)": df["largo"].round(0).astype(int), "Real": df["real"],
-        "Real desde": [fecha_txt(d) for d in df["desde"]],
-        "Según Gantt": df["plan"],
-        "Gantt": [f"{fecha_txt(i)} → {fecha_txt(f)}" if not pd.isna(i) else "—" for i, f in zip(df["inicio"], df["fin"])],
-        "Comparación": df["comparacion"],
-    }).reset_index(drop=True)
-    estilo = tabla.style.map(
-        lambda v: f"background-color:{COLOR[v]};color:white" if v in ("Atrasado", "Adelantado") else "",
-        subset=["Comparación"])
-    st.dataframe(estilo, width="stretch", hide_index=True, height=min(38 * (len(tabla) + 1) + 3, 1200))
-    st.caption("Tramos nombrados por sus cámaras en el sentido del escurrimiento. Real = protocolo de rellenos "
-               "controlados.")
-
-elif ALL:
-    st.markdown(f"#### Estado Aguas lluvias por elemento · viernes {fecha_txt(corte)}")
-    tabla = pd.DataFrame({
-        "Código": df["elemento"], "Tipo": df["tipo"].map(TIPO_ALL), "Elemento": df["nombre"],
-        "Largo (m)": df["largo"].round(0).astype(int), "Real": df["real"],
-        "Real desde": [fecha_txt(d) for d in df["desde"]], "Según Gantt": df["plan"],
-        "Gantt": [f"{fecha_txt(i)} → {fecha_txt(f)}" if not pd.isna(i) else "—" for i, f in zip(df["inicio"], df["fin"])],
-        "Comparación": df["comparacion"],
-    }).reset_index(drop=True)
-    estilo = tabla.style.map(
-        lambda v: f"background-color:{COLOR[v]};color:white" if v in ("Atrasado", "Adelantado") else "",
-        subset=["Comparación"])
-    st.dataframe(estilo, width="stretch", hide_index=True, height=min(38 * (len(tabla) + 1) + 3, 1200))
-    st.caption("Plano all_REV16. Largo: del dren, del tramo de colector, del estanque o de la descarga del sumidero. "
-               "Los tramos de colector se nombran por sus cámaras en el sentido del escurrimiento.")
-
-elif not MUROS:
-    st.markdown(f"#### Estado {TITULO} por sitio · viernes {fecha_txt(corte)}")
-    t = df.sort_values("sitio")
-    tabla = pd.DataFrame({
-        "Sitio": t["sitio"], "Casa": t["tipo"], "Real": t["real"], "Según Gantt": t["plan"],
-        "Gantt": [f"{fecha_txt(i)} → {fecha_txt(f)}" if not pd.isna(i) else "—" for i, f in zip(t["inicio"], t["fin"])],
-        "Comparación": t["comparacion"],
-    }).reset_index(drop=True)
-    estilo = tabla.style.map(
-        lambda v: f"background-color:{COLOR[v]};color:white" if v in ("Atrasado", "Adelantado") else "",
-        subset=["Comparación"])
-    st.dataframe(estilo, width="stretch", hide_index=True, height=38 * 49 + 3)
-    st.caption("Fondo rojo: atrasado; azul: adelantado respecto de la Gantt.")
+                       "planificadas, por eso se ve en blanco.")
 
 else:
-    st.markdown(f"#### Estado Muros por sitio · viernes {fecha_txt(corte)}")
-    t = df.sort_values(["sitio", "tramo"]).copy()
-    tabla = pd.DataFrame({
-        "Sitio": t["sitio"], "Muro": t["muro"], "Zona": t["zona"].map({"casa": "Casa", "patio": "Patio"}),
-        "Real": t["real"], "Según Gantt": t["plan"],
-        "Gantt": [f"{fecha_txt(i)} → {fecha_txt(f)}" if not pd.isna(i) else "—" for i, f in zip(t["inicio"], t["fin"])],
-        "Comparación": t["comparacion"],
-    }).reset_index(drop=True)
-    estilo = tabla.style.map(
-        lambda v: f"background-color:{COLOR[v]};color:white" if v in ("Atrasado", "Adelantado") else "",
-        subset=["Comparación"])
-    st.dataframe(estilo, width="stretch", hide_index=True, height=min(38 * (len(tabla) + 1) + 3, 1200))
-    st.caption("Fondo rojo: atrasado; azul: adelantado respecto de la Gantt. Los muros entre dos sitios se asignan "
-               "al sitio de número menor y usan sus fechas de la Gantt.")
+    columna = "Tramo" if ALC else "Elemento" if ALL else "Muro" if MUROS else "Sitio"
+    st.markdown(f"#### {TITULO}: real y planificado · viernes {fecha_txt(corte)}")
+    d = cantidades(df, ss.frente)
+    for grupo, g in d.groupby("grupo", sort=False):
+        if grupo:
+            st.markdown(f"**{grupo}**")
+        st.markdown(tabla_real_planificado(g, columna), unsafe_allow_html=True)
+        sin = g[(g["plan"] == "Sin fecha") & g["real"].isin(["En proceso", "Listo"])]
+        if len(sin) and (g["plan"] != "Sin fecha").any():
+            st.caption(f"El total real incluye {_num(sin['cantidad'].sum())} {sin['unidad'].iloc[0]} sin fecha en el "
+                       "programa: " + ", ".join(sin["fila"]) + ".")
+        st.write("")
+    st.caption("Lo que está en proceso (amarillo) o listo (verde) suma su cantidad completa. "
+               + ("Largo de cada tramo según el plano Urb_ALC_rev15." if ALC else
+                  "Largos según el plano all_REV16; estanques y sumideros se cuentan por unidad." if ALL else
+                  "Largo de cada muro medido en el plano. El muro entre dos sitios usa las fechas del sitio de número menor."
+                  if MUROS else "Una fundación por casa." if FUND else
+                  "Superficie de acceso más living de cada sitio, medida en el plano (sin fondo de patio)."))
+    with st.expander("Ver fechas y diferencias"):
+        det = pd.DataFrame({
+            columna: d["fila"], **({"Tipo": d["grupo"]} if d["grupo"].any() else {}),
+            "Real": d["real"], "Real desde": [fecha_txt(x) for x in d["desde"]], "Planificado": d["plan"],
+            "Fechas planificadas": [f"{fecha_txt(i)} → {fecha_txt(f)}" if not pd.isna(i) else "—"
+                                    for i, f in zip(d["inicio"], d["fin"])],
+            "Diferencia": d["comparacion"]}).reset_index(drop=True)
+        st.dataframe(det.style.map(
+            lambda v: f"background-color:{COLOR[v]};color:white" if v in ("Atrasado", "Adelantado") else "",
+            subset=["Diferencia"]), width="stretch", hide_index=True, height=min(35 * (len(det) + 1) + 3, 900))
 
-with st.expander("Cómo se compara con la carta Gantt"):
+with st.expander("Cómo se compara con lo planificado"):
     el = ("un tramo de muro" if MUROS else "un tramo de alcantarillado" if ALC else "un elemento de aguas lluvias" if ALL
           else "la fundación de una casa" if FUND else "un sitio")
     st.markdown(
         "- **Corte semanal**: el avance se mira al viernes de cada semana y el corte cambia el viernes a las 12:00. "
         "Lo cargado desde un viernes a las 12:00 hasta el viernes siguiente a las 12:00 queda con la fecha del primero.\n"
-        f"- **Según Gantt**: al viernes elegido, {el} está *No iniciado* antes de su fecha de inicio, "
+        f"- **Planificado** (carta Gantt o programa): al viernes elegido, {el} está *No iniciado* antes de su fecha de inicio, "
         "*En proceso* entre inicio y fin, y *Listo* desde su fecha de fin.\n"
         f"- **Real**: el último estado cargado para {el} con fecha de corte igual o anterior a la elegida.\n"
         "- **Diferencias**: *Coincide* si ambos son iguales; *Atrasado* si el real va detrás del plan; "
-        "*Adelantado* si va delante; *No iniciado* si ninguno ha empezado."
+        "*Adelantado* si va delante; *No iniciado* si ninguno ha empezado.\n"
+        "- **Tabla**: suma la cantidad completa de lo que está *En proceso* o *Listo*, tanto en real como en planificado, "
+        "y el % es sobre el total de la partida."
         + ("\n- **Muros**: la Gantt de muros va de *Excavación* (inicio) a *Relleno* (fin) y solo tiene fechas para "
            "los muros de zona casa." if MUROS else
            "\n- **Alcantarillado**: cada tramo de cañería entre dos cámaras (plano Urb_ALC_rev15). El estado real sale "
@@ -1460,9 +1520,10 @@ with st.expander("Cómo se compara con la carta Gantt"):
            "inicio el lunes y fin el viernes de esa semana." if ALC else
            "\n- **Aguas lluvias**: la red del plano all_REV16, cada elemento con su estado: drenes de fondo de patio "
            "(canaleta 0,3×0,3 rellena de gravilla y dren, con su caja), tramos de colector entre cámaras, estanques de "
-           "retención y sumideros dobles con su descarga." if ALL else
+           "retención y sumideros dobles con su descarga. Las fechas planificadas de colectores y estanques salen del programa de "
+           "urbanización; drenes y sumideros no vienen en él." if ALL else
            "\n- **Fundaciones**: la Gantt va de *Excavación fundaciones con miniexcavadora* (inicio) a "
            "*Hormigón de fundaciones* (fin)." if FUND else
            "\n- **Terrazas**: se presentan por sitio. El sitio está *Listo* cuando su acceso y su living están listos "
-           "y *En proceso* cuando alguna de las dos empezó. El fondo de patio aún no tiene fechas en la Gantt y se ve en blanco.")
+           "y *En proceso* cuando alguna de las dos empezó. El fondo de patio aún no tiene fechas planificadas y se ve en blanco.")
     )
