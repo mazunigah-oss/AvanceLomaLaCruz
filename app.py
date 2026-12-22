@@ -739,7 +739,8 @@ def pagina_informacion_obra():
 # cuáles en proceso, y cuántos metros suman. No lee estados reales.
 SIN_SEMANA = "Sin semana en el programa"
 COLOR[SIN_SEMANA] = "#7C8798"
-UNIDAD_PLURAL = {"m": "m", "terraza": "terrazas", "estanque": "estanques"}
+UNIDAD_PLURAL = {"m": "m", "terraza": "terrazas", "estanque": "estanques", "m de dren": "m de dren"}
+DETALLE_UNIDAD = {"estanque": " (estanques)", "m de dren": " (drenes)"}   # filas aparte dentro de una partida
 
 
 def _num(v: float) -> str:
@@ -771,7 +772,7 @@ def mapa_programa(partida: dict, items: pd.DataFrame, alto: int = 520) -> go.Fig
     elif partida["item"] == "4.2":
         red = leer_aguas_lluvias()
         trazos = [(e["id"], e["nombre"], e["largo"], e["partes"]) for e in red["elementos"]
-                  if e["tipo"] in ("colector", "estanque")]
+                  if e["tipo"] in ("colector", "estanque", "dren")]
     else:
         return None
     by = {pid: r for r in items.itertuples() for pid in r.plano}
@@ -781,7 +782,7 @@ def mapa_programa(partida: dict, items: pd.DataFrame, alto: int = 520) -> go.Fig
         if r is None:
             lineas.append((partes, COLOR[SIN_SEMANA], f"<b>{nombre}</b><br>{_num(largo)} m en el plano<br>{SIN_SEMANA}"))
         else:
-            medida = f"{_num(r.cantidad)} m" if r.unidad == "m" else "Estanque"
+            medida = "Estanque" if r.unidad == "estanque" else f"{_num(r.cantidad)} m"
             lineas.append((partes, COLOR[r.estado], f"<b>{r.nombre}</b><br>{medida}<br>{_semanas_txt(r)}"
                                                     f"<br><b>{NOMBRE_PROG[r.estado]}</b>"))
 
@@ -824,11 +825,11 @@ def pagina_programa_semanal():
         for u in (list(dict.fromkeys(it["unidad"])) or [None]):
             g = it[it["unidad"] == u]
             suma = lambda f: float(g.loc[f, "cantidad"].sum()) if u else None
-            filas.append({"Ítem": p["item"], "Partida": p["nombre"] + (" (estanques)" if u == "estanque" else ""),
-                          "Unidad": UNIDAD_PLURAL.get(u, "sin tramos"), "Completado": suma(g["estado"] == "Listo"),
+            filas.append({"Ítem": p["item"], "Partida": p["nombre"] + DETALLE_UNIDAD.get(u, ""),
+                          "Unidad": "m" if u == "m de dren" else UNIDAD_PLURAL.get(u, "sin tramos"), "Completado": suma(g["estado"] == "Listo"),
                           "En proceso": suma(g["estado"] == "En proceso"),
                           f"Listo al vie {vie}": suma(g["fin"] <= semana), "Total con tramos": suma(g["fin"] > 0),
-                          "% programado": None if u == "estanque" else pct})
+                          "% programado": None if u in DETALLE_UNIDAD else pct})
     resumen = pd.DataFrame(filas)
     cant = [c for c in resumen.columns if c not in ("Ítem", "Partida", "Unidad", "% programado")]
     pct_txt = lambda v: f"{v:.1f} %".replace(".", ",")
@@ -876,16 +877,23 @@ def pagina_programa_semanal():
         a.plotly_chart(mapa, width="stretch", key="m_programa")
         with c:
             en_plano = {pid for ids in it["plano"] for pid in ids}
-            leyenda = [("Listo", "Completado"), ("En proceso", "En proceso"), ("No iniciado", "Por iniciar"), (SIN_SEMANA, SIN_SEMANA)]
+            red = leer_alcantarillado()["tramos"] if p["item"] == "4.1" else [
+                e for e in leer_aguas_lluvias()["elementos"] if e["tipo"] in ("colector", "estanque", "dren")]
+            fuera = [t for t in red if storage._tramo_alc(t["id"]) not in {storage._tramo_alc(i) for i in en_plano}]
+            leyenda = [("Listo", "Completado"), ("En proceso", "En proceso"), ("No iniciado", "Por iniciar")]
+            leyenda += [(SIN_SEMANA, SIN_SEMANA)] if fuera else []
             st.markdown("<div style='padding:12px 14px;border-radius:10px;background:#F2F3F5;color:#1F2328'><b>Simbología</b>"
                         + "".join(f"<div style='margin-top:10px'><span style='display:inline-block;width:18px;height:18px;border-radius:"
                                   f"4px;background:{COLOR[e]};vertical-align:-4px;margin-right:8px'></span>{t}</div>" for e, t in leyenda)
                         + "</div>", unsafe_allow_html=True)
+            if fuera:
+                st.caption("Sin semana: " + ", ".join(f"{t.get('nombre') or t['id']} ({_num(t['largo'])} m)" for t in fuera) + ".")
             if p["item"] == "4.1":
-                fuera = [t for t in leer_alcantarillado()["tramos"] if storage._tramo_alc(t["id"]) not in en_plano]
-                with st.expander(f"{len(fuera)} tramos sin semana"):
-                    st.dataframe(pd.DataFrame([{"Tramo": f"C.I. {t['desde']} → {t['hasta']}", "m (plano)": _num(t["largo"])}
-                                               for t in fuera]), hide_index=True, width="stretch")
+                st.caption("Los tramos intermedios que el programa no escribe van en la semana del tramo programado al que "
+                           "descargan.")
+            else:
+                st.caption("Drenes: línea \"Cámara Especial albañilería\" del programa, repartida según el orden "
+                           "constructivo de los sitios.")
 
     def tabla(estado: str):
         g = it[it["estado"] == estado]

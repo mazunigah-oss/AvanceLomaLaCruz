@@ -6,10 +6,16 @@ Lee la hoja "PROGRAMA FLUJO (base)"; nunca "AVANCE (INGRESO)", que trae el avanc
 - items: los tramos (terrazas, estanques) que el programa marca con X, con las semanas marcadas y su largo;
 - pct: % programado de la partida en cada semana, ponderado por monto UF (igual que la hoja "Programa Avance");
 - linea: la línea en metros de la tubería (cantidad y % semanal), para contrastar con la suma de los tramos.
-También deja en gantt_aguas_lluvias.csv (misma carpeta) las fechas de colectores y estanques: del lunes de la primera
-semana marcada al viernes de la última.
+Dos reglas de Fer (22 dic 2026) completan lo que el programa no trae tramo por tramo:
+- alcantarillado: los tramos intermedios que no están escritos toman la semana de la línea del programa a la que
+  descargan aguas abajo;
+- la línea "Cámara Especial albañilería" son los drenes de fondo de patio: se reparten según el orden constructivo,
+  en proporción al % de cada semana.
+También deja en gantt_alcantarillado.csv y gantt_aguas_lluvias.csv (misma carpeta) las fechas de cada tramo o elemento:
+del lunes de la primera semana marcada al viernes de la última.
 Necesita openpyxl.
 """
+import csv
 import json
 import re
 import sys
@@ -28,6 +34,9 @@ PARTIDAS = {1: ("1.1", "Instalación de faenas"), 2: ("2.1", "Obras previas edif
             8: ("4.5", "Electricidad MT y BT"), 9: ("4.6", "Alumbrado"), 10: ("4.7", "Telecomunicaciones"),
             11: ("4.8", "Citofonía"), 12: ("4.9", "Pavimentación"), 13: ("4.10", "Señalética y demarcación"),
             14: ("4.11", "Muros de contención")}
+# Confirmado por Fer (16 dic 2026): "CI 57 a CI 42" abarca los tramos sin línea propia desde la C.I. 46
+ABARCA = {"57-42": ["46-47", "47-48", "48-49", "49-50", "52-53", "53-54", "54-55", "55-56", "56-57"]}
+LINEA_DRENES = "Cámara Especial albañilería"
 LINEA = {4: "Colector PVC", 5: "HDPE", 6: "Tubería HDPE"}
 
 
@@ -66,11 +75,43 @@ def item(cap: int, texto: str, cantidad, ids: set[str]) -> dict | None:
     return None
 
 
-def gantt_aguas_lluvias(prog: dict) -> str:
-    """CSV elemento, inicio, fin de los elementos de aguas lluvias que tienen semana en el programa."""
+def tramos_intermedios(red: list[dict], items: list[dict]) -> list[dict]:
+    """Tramos del plano que el programa no escribe: toman las semanas del primer tramo programado aguas abajo."""
+    norm = lambda t: t["id"].upper().replace(" ", "")
+    semanas = {pid: i["semanas"] for i in items for pid in i["plano"]}
+    sale_de = {t["desde"]: t for t in red if "colector" not in t["id"]}
+    out = []
+    for t in red:
+        if norm(t) in semanas:
+            continue
+        abarca = next((a for a, ts in ABARCA.items() if norm(t) in ts and a in semanas), None)
+        sig, visto = next(x for x in red if norm(x) == abarca) if abarca else t, set()
+        while sig and norm(sig) not in semanas and sig["id"] not in visto:
+            visto.add(sig["id"])
+            sig = sale_de.get(sig["hasta"])
+        if sig and norm(sig) in semanas:
+            out.append({"nombre": f"C.I. {t['desde']} → C.I. {t['hasta']} (intermedio)", "unidad": "m", "cantidad": t["largo"],
+                        "plano": [norm(t)], "semanas": semanas[norm(sig)]})
+    return out
+
+
+def reparto_drenes(elementos: list[dict], orden: list[int], pct: list[float]) -> list[dict]:
+    """Drenes en el orden constructivo de su sitio; cada uno va en la semana en que el % acumulado de la línea lo alcanza."""
+    drenes = sorted((e for e in elementos if e["tipo"] == "dren"), key=lambda e: (orden.index(e["sitio"]), e["id"]))
+    out, acum, sem = [], pct[0], 1
+    for k, e in enumerate(drenes, 1):
+        while acum < k / len(drenes) - 1e-9 and sem < len(pct):
+            acum += pct[sem]
+            sem += 1
+        out.append({"nombre": e["nombre"], "unidad": "m de dren", "cantidad": e["largo"], "plano": [e["id"]], "semanas": [sem]})
+    return out
+
+
+def gantt_csv(prog: dict, partida: str, columna: str) -> str:
+    """CSV (tramo o elemento), inicio, fin de lo que tiene semana en el programa."""
     lunes1 = date.fromisoformat(prog["lunes_semana_1"])
-    filas = ["elemento,inicio,fin"]
-    for i in next(p for p in prog["partidas"] if p["item"] == "4.2")["items"]:
+    filas = [f"{columna},inicio,fin"]
+    for i in next(p for p in prog["partidas"] if p["item"] == partida)["items"]:
         ini = lunes1 + timedelta(days=7 * (i["semanas"][0] - 1))
         fin = lunes1 + timedelta(days=7 * (i["semanas"][-1] - 1) + 4)
         filas += [f"{e},{ini},{fin}" for e in i["plano"]]
@@ -82,7 +123,10 @@ def main(xlsx: str, salida: str):
     data = Path(salida).parent
     red_alc = json.loads((data / "alcantarillado.json").read_text(encoding="utf-8"))["tramos"]
     ids_alc = {t["id"].upper().replace(" ", "") for t in red_alc}
-    ids_all = {e["id"] for e in json.loads((data / "aguas_lluvias.json").read_text(encoding="utf-8"))["elementos"]}
+    red_all = json.loads((data / "aguas_lluvias.json").read_text(encoding="utf-8"))["elementos"]
+    ids_all = {e["id"] for e in red_all}
+    with open(data / "orden_constructivo.csv", encoding="utf-8") as f:
+        orden = [int(r["sitio"]) for r in sorted(csv.DictReader(f), key=lambda r: int(r["orden"]))]
     partidas = {c: {"item": i, "nombre": n, "monto_uf": 0, "pct": [0.0] * N_SEM, "linea": None, "items": []}
                 for c, (i, n) in PARTIDAS.items()}
     cap, sin_leer = 0, []
@@ -100,6 +144,8 @@ def main(xlsx: str, salida: str):
                 p = partidas[cap]
                 pct = [v if isinstance(v, (int, float)) else 0 for v in sem]
                 p["pct"] = [a + monto * v / p["monto_uf"] for a, v in zip(p["pct"], pct)]
+                if cap == 5 and texto.startswith(LINEA_DRENES):
+                    p["items"] += reparto_drenes(red_all, orden, pct)
                 if cap in LINEA and texto.startswith(LINEA[cap]):
                     p["linea"] = {"nombre": " ".join(re.split(r" \+ |,", texto)[0].split()), "cantidad": ws.cell(r, 6).value,
                                   "pct": [round(v, 6) for v in pct]}
@@ -120,6 +166,8 @@ def main(xlsx: str, salida: str):
         p["pct"] = [round(v, 6) for v in p["pct"]]
     if sin_leer:
         sys.exit(f"Filas con X que no se pudieron interpretar: {sin_leer}")
+    partidas[4]["items"] += tramos_intermedios(red_alc, partidas[4]["items"])
+    partidas[4]["items"].sort(key=lambda i: i["semanas"])
     for c, ids in ((4, ids_alc), (5, ids_all)):
         malos = [i["nombre"] for i in partidas[c]["items"] if not i["plano"] or not set(i["plano"]) <= ids]
         if malos:
@@ -127,7 +175,8 @@ def main(xlsx: str, salida: str):
     prog = {"programa": " ".join(re.sub(r"^[0-9a-f]{8}-", "", Path(xlsx).stem).replace("_", " ").split()),
             "lunes_semana_1": LUNES_SEM1.isoformat(), "semanas": N_SEM, "partidas": list(partidas.values())}
     Path(salida).write_text(json.dumps(prog, ensure_ascii=False, indent=1), encoding="utf-8")
-    (data / "gantt_aguas_lluvias.csv").write_text(gantt_aguas_lluvias(prog), encoding="utf-8")
+    (data / "gantt_aguas_lluvias.csv").write_text(gantt_csv(prog, "4.2", "elemento"), encoding="utf-8")
+    (data / "gantt_alcantarillado.csv").write_text(gantt_csv(prog, "4.1", "tramo"), encoding="utf-8")
 
 
 if __name__ == "__main__":
