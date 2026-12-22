@@ -404,3 +404,38 @@ def guardar_estados_movimiento_tierra(cambios: list[dict], usuario: str = "") ->
         nuevo = pd.DataFrame(filas, columns=ESTADO_MT_COLS)
         nuevo.to_csv(local, mode="a", header=not local.exists(), index=False)
     leer_estados_movimiento_tierra.clear()
+
+
+# ---------- pavimento ----------
+# Un % de avance de corte por tramo de calle (los de data/pavimento.json: "PK 0-20", "Pasaje 1", "Acceso").
+# Hoja: estados_pavimento (tramo, porcentaje, fecha, registrado, usuario).
+ESTADO_PAV_COLS = ["tramo", "porcentaje", "fecha", "registrado", "usuario"]
+
+
+@st.cache_data(ttl=60, show_spinner="Cargando datos…")
+def leer_estados_pavimento() -> pd.DataFrame:
+    """La columna tramo vuelve en mayúsculas."""
+    if modo_sheets():
+        df = _registros(_hoja("estados_pavimento", ESTADO_PAV_COLS))
+    else:
+        local = DATA / "estados_pavimento_local.csv"
+        df = pd.read_csv(local) if local.exists() else pd.DataFrame(columns=ESTADO_PAV_COLS)
+    if df.empty:
+        return pd.DataFrame(columns=ESTADO_PAV_COLS)
+    df = _limpiar_muros(df, ESTADO_PAV_COLS)
+    df["porcentaje"] = pd.to_numeric(df["porcentaje"].astype(str).str.replace("%", "").str.replace(",", ".").str.strip(),
+                                     errors="coerce").clip(0, 100)
+    return df.dropna(subset=["porcentaje", "fecha"])
+
+
+def guardar_estados_pavimento(cambios: list[dict], usuario: str = "") -> None:
+    """cambios: [{tramo, porcentaje (0 a 100), fecha(date)}]"""
+    ahora = datetime.now(TZ).strftime("%Y-%m-%d %H:%M")
+    filas = [[c["tramo"], c["porcentaje"], c["fecha"].isoformat(), ahora, usuario] for c in cambios]
+    if modo_sheets():
+        _hoja("estados_pavimento", ESTADO_PAV_COLS).append_rows(filas, value_input_option="RAW")
+    else:
+        local = DATA / "estados_pavimento_local.csv"
+        nuevo = pd.DataFrame(filas, columns=ESTADO_PAV_COLS)
+        nuevo.to_csv(local, mode="a", header=not local.exists(), index=False)
+    leer_estados_pavimento.clear()
