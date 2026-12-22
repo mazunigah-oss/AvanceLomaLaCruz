@@ -1537,7 +1537,7 @@ with st.expander("Cómo se compara con lo planificado"):
            "\n- **Aguas lluvias**: la red del plano all_REV16, cada elemento con su estado: drenes de fondo de patio "
            "(canaleta 0,3×0,3 rellena de gravilla y dren, con su caja), tramos de colector entre cámaras, estanques de "
            "retención y sumideros dobles con su descarga. Las fechas planificadas de colectores y estanques salen del programa de "
-           "urbanización; drenes y sumideros no vienen en él." if ALL else
+           "urbanización; los drenes salen de la línea Cámara Especial albañilería, según el orden constructivo; los sumideros no vienen en él." if ALL else
            "\n- **Fundaciones**: la Gantt va de *Excavación fundaciones con miniexcavadora* (inicio) a "
            "*Hormigón de fundaciones* (fin)." if FUND else
            "\n- **Terrazas**: se presentan por sitio. El sitio está *Listo* cuando su acceso y su living están listos "
