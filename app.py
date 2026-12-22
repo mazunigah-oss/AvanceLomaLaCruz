@@ -917,6 +917,241 @@ def pagina_programa_semanal():
     st.caption(f"Fuente: {prog['programa']}, hoja PROGRAMA FLUJO (base).")
 
 
+# ---------- hoja Movimiento de tierra ----------
+# Va antes de las terrazas. El plano muestra por sitio completo (sin dividir en acceso, living y fondo de patio) el % de
+# escarpe y corte, como mapa de calor; no incluye rellenos. El real parte de la lámina "Avance y Proyección Corte TERR"
+# (data/corte_sitios.csv) y se actualiza con lo que se cargue en la app. Los m³ de toda la partida, rellenos incluidos,
+# salen del programa (data/movimiento_tierra.json, que genera herramientas/movimiento_tierra.py).
+AMARILLOS = ("#FFF7D1", "#EDB100")       # de 1 % a 99 %
+SIN_DATO = "Sin dato"
+BLANCO_SIN_DATO = "#FFFFFF"
+
+
+def color_calor(p: float | None) -> str:
+    """Verde al 100 %; amarillo más intenso mientras más avance; gris sin empezar; blanco sin dato."""
+    if p is None or pd.isna(p):
+        return BLANCO_SIN_DATO
+    if p >= 100:
+        return COLOR["Listo"]
+    if p <= 0:
+        return COLOR["No iniciado"]
+    a, b = ([int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in AMARILLOS)
+    return "#" + "".join(f"{round(x + (y - x) * p / 100):02X}" for x, y in zip(a, b))
+
+
+def pct_txt(p, sin: str = "—") -> str:
+    return sin if p is None or pd.isna(p) else f"{_num(round(p, 1))} %"
+
+
+def semana_de(prog: dict, d: date) -> int:
+    return min(max((d - lunes_de(prog, 1)).days // 7 + 1, 0), len(prog["lineas"][0]["plan"]))
+
+
+def leer_corte_sitios() -> pd.DataFrame:
+    """Lámina de corte: m³ de escarpe y corte de cada sitio (geométricos), m³ a botadero (esponjados) y % de avance."""
+    df = pd.read_csv(DATA_DIR / "corte_sitios.csv")
+    df["fecha"] = pd.to_datetime(df["fecha"]).dt.date
+    df["m3"] = df["escarpe_m3"] + df["corte_m3"]
+    return df
+
+
+ESPONJAMIENTO = 1.4                      # en la lámina, "ESC + CORTE c/esp" = (escarpe + corte) x 1,4
+
+
+def corte_por_sitio(prog: dict, cargados: pd.DataFrame, corte: date) -> pd.DataFrame:
+    """Escarpe y corte de cada sitio, en % y en m³ geométricos. Planificado: 100 % al cierre de la semana en que el
+    programa excava el sitio. Real: el último dato a la fecha, sea de la lámina o cargado en la app."""
+    sem = semana_de(prog, corte)
+    ult = cargados[cargados["fecha"] <= corte].sort_values(["fecha", "registrado"]).groupby("sitio").tail(1).set_index("sitio")
+    semanas = {x["sitio"]: x for x in prog["sitios"]}
+    filas = []
+    for r in leer_corte_sitios().itertuples():
+        x, real, real_m3, desde = semanas[r.sitio], None, None, None
+        if r.fecha <= corte:
+            real, real_m3, desde = r.avance_pct, r.a_botadero_m3 / ESPONJAMIENTO, r.fecha
+        if r.sitio in ult.index and ult.at[r.sitio, "fecha"] >= r.fecha:
+            real = float(ult.at[r.sitio, "porcentaje"])
+            real_m3, desde = r.m3 * real / 100, ult.at[r.sitio, "fecha"]
+        plan = 100.0 if sem >= x["excavacion"] else 0.0
+        filas.append({"sitio": r.sitio, "m3": r.m3, "real": real, "real_m3": real_m3, "desde": desde, "plan": plan,
+                      "plan_m3": r.m3 * plan / 100, "excavacion": x["excavacion"], "relleno": x["relleno"]})
+    return pd.DataFrame(filas).astype({"real": float, "real_m3": float})
+
+
+def mapa_movimiento_tierra(df: pd.DataFrame, columna: str, prog: dict, alto: int = 520) -> go.Figure:
+    by = {r.sitio: r for r in df.itertuples()}
+    vie = lambda s: fecha_txt(lunes_de(prog, s) + timedelta(days=4))
+
+    def sitios(fig: go.Figure):
+        for f in leer_plano():
+            if f["elemento"] != "sitio":
+                continue
+            r = by[f["sitio"]]
+            _poligono(fig, f["x"], f["y"], color_calor(getattr(r, columna)), BORDE_SITIO, 0.8,
+                      f"<b>Sitio {r.sitio}</b><br>Escarpe y corte: {_num(r.m3)} m³<br>Real: {pct_txt(r.real, SIN_DATO.lower())}"
+                      + ("" if pd.isna(r.real) else f" (al {fecha_txt(r.desde)})")
+                      + f"<br>Planificado: {pct_txt(r.plan)}<br>Corte programado: semana del {vie(r.excavacion)}"
+                      + f"<br>Relleno programado: semana del {vie(r.relleno)}")
+
+    def porcentajes(fig: go.Figure):
+        # el 100 % ya lo dice el verde: se escribe solo el % de lo que falta y "s/d" donde no hay dato
+        num = [n for n in leer_contexto()["numeros"] if not getattr(by[n["sitio"]], columna) >= 100]
+        valor = lambda n: getattr(by[n["sitio"]], columna)
+        fig.add_trace(go.Scatter(x=[n["x"] for n in num], y=[n["y"] for n in num], mode="text",
+                                 # dos líneas en blanco arriba: queda justo bajo el número del sitio
+                                 text=[" <br> <br>" + ("s/d" if pd.isna(valor(n)) else f"{valor(n):.0f} %") for n in num],
+                                 textposition="middle center", textfont=dict(size=10, color="#1F2328"),
+                                 hoverinfo="skip", showlegend=False))
+
+    return plano(alto=alto, debajo=sitios, extra=porcentajes)
+
+
+def simbologia_calor():
+    fila = lambda fondo, t: (f"<div style='margin-top:10px'><span style='display:inline-block;width:18px;height:18px;border-radius:"
+                             f"4px;background:{fondo};border:1px solid #B8BDC4;vertical-align:-4px;margin-right:8px'></span>{t}</div>")
+    st.markdown("<div style='padding:12px 14px;border-radius:10px;background:#F2F3F5;color:#1F2328'><b style='font-size:1.1rem'>"
+                "Simbología</b><div style='margin-top:4px'>% de escarpe y corte</div>" + fila(COLOR["Listo"], "Listo (100 %)")
+                + fila(f"linear-gradient(90deg,{AMARILLOS[0]},{AMARILLOS[1]})", "En proceso (menos de 100 %)")
+                + fila(COLOR["No iniciado"], "No iniciado (0 %)") + fila(BLANCO_SIN_DATO, "Sin dato (s/d)") + "</div>", unsafe_allow_html=True)
+
+
+def tabla_comparacion(filas: list[tuple], cabecera: str, totales: list[tuple]):
+    """Elemento | Real | Planificado, con los totales siempre a la vista al pie. Cada celda es (texto, avance 0 a 1):
+    verde claro si está completa y amarillo claro si va en proceso."""
+    borde = "border:0;border-bottom:1px solid #E3E6EA;padding:5px 12px"
+    cab = "position:sticky;top:0;background:#1F2328;color:white;border:0;padding:7px 12px"
+    pie = "background:#E9ECF0;color:#1F2328;border:0;padding:7px 12px;font-weight:700"
+
+    def celda(texto: str, avance: float | None) -> str:
+        if avance is None or pd.isna(avance) or avance <= 0:
+            return f"<td style='{borde};text-align:right;color:#8A9099'>{texto}</td>"
+        fondo = "#D5EEDC" if avance > 0.9999 else "#FBEFC4"
+        return f"<td style='{borde};text-align:right;background:{fondo};color:#1F2328'>{texto}</td>"
+
+    st.markdown(
+        "<div style='max-height:640px;overflow:auto;border:1px solid #D0D4DA;border-radius:8px'>"
+        "<table style='width:100%;border-collapse:separate;border-spacing:0;margin:0;font-size:0.92rem'>"
+        f"<thead><tr><th style='{cab};text-align:left'>{cabecera}</th><th style='{cab};text-align:right'>Real</th>"
+        f"<th style='{cab};text-align:right'>Planificado</th></tr></thead><tbody>"
+        + "".join(f"<tr><td style='{borde}'>{n}</td>{celda(*r)}{celda(*p)}</tr>" for n, r, p in filas)
+        + "</tbody><tfoot style='position:sticky;bottom:0'>"
+        + "".join(f"<tr><td style='{pie}'>{n}</td><td style='{pie};text-align:right'>{r}</td>"
+                  f"<td style='{pie};text-align:right'>{p}</td></tr>" for n, r, p in totales)
+        + "</tfoot></table></div>", unsafe_allow_html=True)
+
+
+def editar_movimiento_tierra(df: pd.DataFrame):
+    st.subheader("Actualizar Movimiento de tierra")
+    clave = st.secrets.get("clave_edicion", "") if storage.modo_sheets() else ""
+    if clave and not ss.autorizado:
+        pw = st.text_input("Clave para cargar información", type="password")
+        if pw == clave:
+            ss.autorizado = True
+            st.rerun()
+        elif pw:
+            st.error("Clave incorrecta.")
+        return
+    st.caption("Cambia el % de escarpe y corte de cada sitio (0 a 100, sin contar rellenos) y presiona **Cargar información**. "
+               f"Queda con fecha de corte **viernes {fecha_txt(CORTE_ACTUAL)}**.")
+    actual = pd.DataFrame({"Sitio": df["sitio"], "Escarpe y corte (m³)": df["m3"], "Avance (%)": df["real"]})
+    editado = st.data_editor(
+        actual, hide_index=True, width="stretch", height=900, key="editor", disabled=["Sitio", "Escarpe y corte (m³)"],
+        column_config={"Sitio": st.column_config.NumberColumn("Sitio", width="small"),
+                       "Avance (%)": st.column_config.NumberColumn("Avance (%)", min_value=0, max_value=100, step=1)})
+    cambios = [{"sitio": int(s), "porcentaje": float(e), "fecha": CORTE_ACTUAL}
+               for s, a, e in zip(actual["Sitio"], actual["Avance (%)"], editado["Avance (%)"]) if not pd.isna(e) and e != a]
+    st.caption(f"**{len(cambios)}** cambios sin guardar.")
+    if st.button("Cargar información", type="primary", disabled=not cambios):
+        storage.guardar_estados_movimiento_tierra(cambios)
+        ss.pop("editor", None)
+        ss.guardado = True
+        st.rerun()
+    if ss.pop("guardado", None):
+        st.toast("Cambios guardados. El plano ya muestra el nuevo avance.", icon="✅")
+
+
+def pagina_movimiento_tierra():
+    prog = _json("movimiento_tierra.json")
+    try:
+        cargados = storage.leer_estados_movimiento_tierra()
+    except Exception as e:  # problema de conexión con Google Sheets
+        st.error(f"No se pudo leer la planilla de Google.\n\nDetalle técnico: `{type(e).__name__}: {str(e)[:500]}`")
+        return
+    if not storage.modo_sheets():
+        st.warning("**Modo prueba.** La planilla de Google aún no está conectada: lo que cargues se borra cuando "
+                   "la app se reinicia.", icon="⚠️")
+    if ss.editando:
+        editar_movimiento_tierra(corte_por_sitio(prog, cargados, CORTE_ACTUAL))
+        return
+
+    viernes_ = [lunes_de(prog, s) + timedelta(days=4) for s in range(1, len(prog["lineas"][0]["plan"]) + 1)]
+    corte = st.selectbox(
+        "Movimiento de tierra al corte del viernes", viernes_,
+        index=viernes_.index(min(max(CORTE_ACTUAL, viernes_[0]), viernes_[-1])),
+        format_func=lambda d: f"Viernes {fecha_txt(d)} · SEM {semana_de(prog, d)}"
+                              + (" · corte de esta semana" if d == CORTE_ACTUAL else ""))
+    df = corte_por_sitio(prog, cargados, corte)
+    sem, ultima = semana_de(prog, corte), prog["semana_real"]
+    hay_real = sem <= ultima             # el informe trae m³ reales solo hasta su última semana ingresada
+    m3 = lambda l, c: l["m3"] * sum(l[c][:sem])
+    total = sum(l["m3"] for l in prog["lineas"])
+    real, plan = sum(m3(l, "real") for l in prog["lineas"]), sum(m3(l, "plan") for l in prog["lineas"])
+    ver_real = lambda v: v if hay_real else "—"
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Total real", ver_real(f"{_num(round(real))} m³"))
+    c2.metric("Total planificado", f"{_num(round(plan))} m³")
+    c3.metric("% real", ver_real(pct_txt(100 * real / total)),
+              delta=f"{100 * (real - plan) / total:.1f} puntos".replace(".", ",") if hay_real else None)
+    c4.metric("% planificado", pct_txt(100 * plan / total))
+    if not hay_real:
+        st.info(f"El programa trae m³ reales hasta la SEM {ultima} (viernes {fecha_txt(viernes_[ultima - 1])}). "
+                "Para esta semana se muestra solo lo planificado.")
+
+    vista = st.segmented_control("Vista", ["Real vs Planificado", "Tablas"], default="Real vs Planificado", key="vista_mt",
+                                 label_visibility="collapsed") or "Real vs Planificado"
+    sin_dato = int(df["real"].isna().sum())
+    if vista == "Real vs Planificado":
+        a, b, c = st.columns([5, 5, 2])
+        with a:
+            st.markdown(f"#### Corte real al viernes {fecha_txt(corte)}")
+            st.plotly_chart(mapa_movimiento_tierra(df, "real", prog), width="stretch", key="m_mt_real")
+        with b:
+            st.markdown("#### Corte planificado")
+            st.plotly_chart(mapa_movimiento_tierra(df, "plan", prog), width="stretch", key="m_mt_plan")
+        with c:
+            st.write("")
+            simbologia_calor()
+        st.caption("El color de cada sitio mide solo **escarpe y corte**, no los rellenos. Los totales de arriba son de toda "
+                   "la partida, rellenos incluidos.")
+        if sin_dato:
+            st.caption(f"{sin_dato} sitios sin dato real a esta fecha: el % de corte por sitio existe desde el "
+                       f"{fecha_txt(leer_corte_sitios()['fecha'].min())}.")
+    else:
+        a, b = st.columns(2)
+        with a:
+            st.markdown("#### Por línea (m³)")
+            tabla_comparacion(
+                [(l["nombre"], (ver_real(_num(round(m3(l, "real"))) + " m³"), m3(l, "real") / l["m3"] if hay_real else None),
+                  (_num(round(m3(l, "plan"))) + " m³", m3(l, "plan") / l["m3"])) for l in prog["lineas"]], "Línea",
+                [(f"Total (m³) de {_num(round(total))}", ver_real(_num(round(real))), _num(round(plan))),
+                 ("% de avance", ver_real(pct_txt(100 * real / total)), pct_txt(100 * plan / total))])
+        with b:
+            st.markdown("#### Escarpe y corte por sitio (m³)")
+            m3_sitio = lambda v, p: SIN_DATO if pd.isna(v) else f"{_num(round(v))} m³ · {pct_txt(p)}"
+            hay, geo = sin_dato < len(df), df["m3"].sum()
+            tabla_comparacion(
+                [(f"Sitio {r.sitio}", (m3_sitio(r.real_m3, r.real), r.real / 100), (m3_sitio(r.plan_m3, r.plan), r.plan / 100))
+                 for r in df.itertuples()], "Sitio",
+                [(f"Total (m³) de {_num(geo)}", _num(round(df["real_m3"].sum())) if hay else "—", _num(round(df["plan_m3"].sum()))),
+                 ("% de avance", pct_txt(100 * df["real_m3"].sum() / geo) if hay else "—", pct_txt(100 * df["plan_m3"].sum() / geo))])
+            st.caption("Solo escarpe y corte, en m³ geométricos (sin esponjamiento); no incluye rellenos.")
+    st.caption("Corte real por sitio: lámina \"Avance y Proyección Corte TERR\" más lo cargado en la app. La lámina no trae fecha; "
+               "se tomó el 18 dic 2026 porque su total de corte (93,2 %) es el del programa a ese viernes. "
+               "Corte planificado: 100 % al cierre de la semana en que el programa excava el sitio. "
+               f"m³ de la partida: {prog['programa']}.")
+
+
 # ---------- estado de la sesión ----------
 ss = st.session_state
 ss.setdefault("frente", "terrazas")
@@ -929,11 +1164,15 @@ def ir_a(frente: str):
     ss.frente = frente
     ss.editando = False
     ss.pop("editor", None)
+    # al volver de una hoja que no muestra el selector de vista, Streamlit lo deja sin selección y no se dibujaba nada
+    ss.vista = ss.get("vista") or "Real vs Gantt"
 
 
 # ---------- barra lateral ----------
 with st.sidebar:
     st.markdown("### Frentes de obra")
+    st.button("Movimiento de tierra", type="primary" if ss.frente == "mov_tierra" else "secondary", width="stretch",
+              on_click=ir_a, args=("mov_tierra",))
     st.button("Estado Terrazas", type="primary" if ss.frente == "terrazas" else "secondary", width="stretch",
               on_click=ir_a, args=("terrazas",))
     st.button("Estado Muros", type="primary" if ss.frente == "muros" else "secondary", width="stretch",
@@ -970,6 +1209,12 @@ if ss.frente == "info_obra":
 if ss.frente == "programa":
     st.markdown("<h1 style='margin-bottom:0'>Loma La Cruz</h1>", unsafe_allow_html=True)
     pagina_programa_semanal()
+    st.stop()
+
+# ---------- hoja Movimiento de tierra (% por sitio, no usa los estados Listo / En proceso) ----------
+if ss.frente == "mov_tierra":
+    st.markdown("<h1 style='margin-bottom:0'>Loma La Cruz</h1>", unsafe_allow_html=True)
+    pagina_movimiento_tierra()
     st.stop()
 
 MUROS = ss.frente == "muros"
