@@ -2,7 +2,6 @@
  "programa": "25 - Programa Urba LLC Sem 25 18-12 V19R",
  "lunes_semana_1": "2026-06-29",
  "semana_real": 25,
- "peso_excavacion": 0.7192,
  "lineas": [
   {
    "item": "3.1.1",
@@ -587,7 +586,7 @@
    ]
   }
  ],
- "terrazas": [
+ "sitios": [
   {
    "sitio": 1,
    "excavacion": 4,
