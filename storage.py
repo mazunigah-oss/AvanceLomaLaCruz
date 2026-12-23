@@ -372,6 +372,52 @@ def guardar_estados_aguas_lluvias(cambios: list[dict], usuario: str = "") -> Non
     leer_estados_aguas_lluvias.clear()
 
 
+# ---------- electricidad ----------
+# Red del plano ENEL: zanjas MT y BT entre cámaras y acometida de cada casa.
+# Cada elemento tiene un código, por ejemplo "MT C03-C04", "BT C13-C15" o "ACOM 12".
+# Hojas: gantt_electricidad (elemento, inicio, fin) opcional; estados_electricidad (elemento, estado, fecha, registrado, usuario).
+GANTT_ELEC_COLS = ["elemento", "inicio", "fin"]
+ESTADO_ELEC_COLS = ["elemento", "estado", "fecha", "registrado", "usuario"]
+
+
+@st.cache_data(ttl=60, show_spinner="Cargando datos…")
+def leer_gantt_electricidad() -> pd.DataFrame:
+    df = pd.DataFrame()
+    if modo_sheets():
+        if any(w.title.strip().lower() == "gantt_electricidad" for w in _libro().worksheets()):
+            df = _registros(_hoja("gantt_electricidad", GANTT_ELEC_COLS))
+            if not df.empty:
+                df = _limpiar_all(df, GANTT_ELEC_COLS).dropna(subset=["inicio", "fin"])
+    if df.empty:  # sin hoja gantt_electricidad: usa las fechas del programa de urbanización (plano ENEL)
+        df = _limpiar_all(pd.read_csv(DATA / "gantt_electricidad.csv", dtype=str), GANTT_ELEC_COLS)
+    return df
+
+
+@st.cache_data(ttl=60, show_spinner="Cargando datos…")
+def leer_estados_electricidad() -> pd.DataFrame:
+    if modo_sheets():
+        df = _registros(_hoja("estados_electricidad", ESTADO_ELEC_COLS))
+    else:
+        local = DATA / "estados_electricidad_local.csv"
+        df = pd.read_csv(local, dtype=str) if local.exists() else pd.DataFrame(columns=ESTADO_ELEC_COLS)
+    if df.empty:
+        return pd.DataFrame(columns=ESTADO_ELEC_COLS)
+    return _limpiar_all(df, ESTADO_ELEC_COLS)
+
+
+def guardar_estados_electricidad(cambios: list[dict], usuario: str = "") -> None:
+    """cambios: [{elemento, estado, fecha(date)}]"""
+    ahora = datetime.now(TZ).strftime("%Y-%m-%d %H:%M")
+    filas = [[c["elemento"], c["estado"], c["fecha"].isoformat(), ahora, usuario] for c in cambios]
+    if modo_sheets():
+        _hoja("estados_electricidad", ESTADO_ELEC_COLS).append_rows(filas, value_input_option="RAW")
+    else:
+        local = DATA / "estados_electricidad_local.csv"
+        nuevo = pd.DataFrame(filas, columns=ESTADO_ELEC_COLS)
+        nuevo.to_csv(local, mode="a", header=not local.exists(), index=False)
+    leer_estados_electricidad.clear()
+
+
 # ---------- movimiento de tierra ----------
 # Un % de avance por sitio (la terraza N del programa de urbanización es el sitio N del plano).
 # Hoja: estados_movimiento_tierra (sitio, porcentaje, fecha, registrado, usuario).

@@ -13,8 +13,11 @@ Dos reglas de Fer (22 dic 2026) completan lo que el programa no trae tramo por t
   descargan aguas abajo;
 - la línea "Cámara Especial albañilería" son los drenes de fondo de patio: se reparten según el orden constructivo,
   en proporción al % de cada semana.
+Electricidad viene por calle y PK: cada zanja BT del plano ENEL (data/electricidad.json) toma las semanas del tramo de
+calle donde cae su punto medio. La red MT y las acometidas llevan las semanas de su propia línea, de la primera a la
+última. Las zanjas BT del acceso no tienen semana: el programa no nombra esa calle.
 Los sumideros tampoco vienen uno por uno: todos llevan las semanas de su línea, de la primera a la última.
-También deja en gantt_alcantarillado.csv y gantt_aguas_lluvias.csv (misma carpeta) las fechas de cada tramo o elemento:
+También deja en gantt_alcantarillado.csv, gantt_aguas_lluvias.csv y gantt_electricidad.csv (misma carpeta) las fechas de cada tramo o elemento:
 del lunes de la primera semana marcada al viernes de la última.
 Necesita openpyxl.
 """
@@ -41,12 +44,15 @@ PARTIDAS = {1: ("1.1", "Instalación de faenas"), 2: ("2.1", "Obras previas edif
 ABARCA = {"57-42": ["46-47", "47-48", "48-49", "49-50", "52-53", "53-54", "54-55", "55-56", "56-57"]}
 LINEA_DRENES = "Cámara Especial albañilería"
 LINEA_SUMIDEROS = "Sumidero tipo S-3"
+# ítem del programa -> elementos del plano ENEL que llevan las semanas de esa línea
+LINEAS_ELEC = {"8.1.1": ("mt", "m de MT"), "8.2.3": ("acometida", "acometida")}
 # Línea que define el término de cada partida. Fer indicó cuatro (23 dic 2026): movimiento de tierra (fila 16),
 # alcantarillado (fila 125, relleno), aguas lluvias (fila 175, relleno) y el corte de pavimento (fila 333). En las demás se
 # tomó el trabajo principal: la tubería, o la excavación con ductos donde los ductos van en la misma línea.
 # Muros no lleva: se rige por su propia carta Gantt.
 LINEA_TERMINO = {1: "1.1", 2: "2.1", 3: "3.1.2", 4: "4.3", 5: "5.4", 6: "6.4", 7: "7.2", 8: "8.2.1", 9: "9.1.1",
                  10: "10.1.1", 11: "11.1.1", 12: "12.1", 13: "13.2"}
+LARGO_CALLE = 516.98                     # la calle principal es un anillo: el PK 516,98 es otra vez el 0
 LINEA = {4: "Colector PVC", 5: "HDPE", 6: "Tubería HDPE"}
 
 
@@ -117,6 +123,14 @@ def reparto_drenes(elementos: list[dict], orden: list[int], pct: list[float]) ->
     return out
 
 
+def zanjas_de(nombre: str, red: list[dict]) -> list[str]:
+    """Zanjas BT de un tramo de calle del programa ("Pasaje 4, PK 0 a 40"), según su punto medio."""
+    calle, a, b = re.fullmatch(r"(.+), PK (\d+) a (\d+)", nombre).groups()
+    a, b = sorted((int(a), int(b)))
+    medio = lambda e: (e["pk"][0] + ((e["pk"][1] - e["pk"][0]) % LARGO_CALLE) / 2) % LARGO_CALLE
+    return [e["id"] for e in red if e.get("calle") == calle and ("pk" not in e or a <= medio(e) < b)]
+
+
 def gantt_csv(prog: dict, partida: str, columna: str) -> str:
     """CSV (tramo o elemento), inicio, fin de lo que tiene semana en el programa."""
     lunes1 = date.fromisoformat(prog["lunes_semana_1"])
@@ -135,6 +149,7 @@ def main(xlsx: str, salida: str):
     ids_alc = {t["id"].upper().replace(" ", "") for t in red_alc}
     red_all = json.loads((data / "aguas_lluvias.json").read_text(encoding="utf-8"))["elementos"]
     ids_all = {e["id"] for e in red_all}
+    red_elec = json.loads((data / "electricidad.json").read_text(encoding="utf-8"))["elementos"]
     with open(data / "orden_constructivo.csv", encoding="utf-8") as f:
         orden = [int(r["sitio"]) for r in sorted(csv.DictReader(f), key=lambda r: int(r["orden"]))]
     partidas = {c: {"item": i, "nombre": n, "monto_uf": 0, "pct": [0.0] * N_SEM, "termino": None, "linea": None, "items": []}
@@ -162,6 +177,11 @@ def main(xlsx: str, salida: str):
                     p["items"] += [{"nombre": e["nombre"], "unidad": "sumidero", "cantidad": 1, "plano": [e["id"]],
                                     "semanas": [k + 1 for k, v in enumerate(pct) if v]}
                                    for e in red_all if e["tipo"] == "sumidero"]
+                if str(cod).strip() in LINEAS_ELEC:
+                    tipo, unidad = LINEAS_ELEC[str(cod).strip()]
+                    p["items"] += [{"nombre": e["nombre"], "unidad": unidad, "cantidad": e["largo"] if tipo == "mt" else 1,
+                                    "plano": [e["id"]], "semanas": [k + 1 for k, v in enumerate(pct) if v]}
+                                   for e in red_elec if e["tipo"] == tipo]
                 if cap in LINEA and texto.startswith(LINEA[cap]):
                     p["linea"] = {"nombre": " ".join(re.split(r" \+ |,", texto)[0].split()), "cantidad": ws.cell(r, 6).value,
                                   "pct": [round(v, 6) for v in pct]}
@@ -173,6 +193,8 @@ def main(xlsx: str, salida: str):
         if it is None:
             sin_leer.append((r, texto))
             continue
+        if cap == 8:
+            it["plano"] = zanjas_de(it["nombre"], red_elec)
         partidas[cap]["items"].append({**it, "semanas": semanas})
     ultima = lambda pct: max(k + 1 for k, v in enumerate(pct) if v)
     for c, p in partidas.items():
@@ -186,7 +208,8 @@ def main(xlsx: str, salida: str):
         sys.exit(f"Filas con X que no se pudieron interpretar: {sin_leer}")
     partidas[4]["items"] += tramos_intermedios(red_alc, partidas[4]["items"])
     partidas[4]["items"].sort(key=lambda i: i["semanas"])
-    for c, ids in ((4, ids_alc), (5, ids_all)):
+    partidas[8]["items"].sort(key=lambda i: i["unidad"] != "m")        # primero las calles, como en las demás partidas
+    for c, ids in ((4, ids_alc), (5, ids_all), (8, {e["id"] for e in red_elec})):
         malos = [i["nombre"] for i in partidas[c]["items"] if not i["plano"] or not set(i["plano"]) <= ids]
         if malos:
             print("Sin ubicar en el plano:", malos)
@@ -194,6 +217,7 @@ def main(xlsx: str, salida: str):
             "lunes_semana_1": LUNES_SEM1.isoformat(), "semanas": N_SEM, "partidas": list(partidas.values())}
     Path(salida).write_text(json.dumps(prog, ensure_ascii=False, indent=1), encoding="utf-8")
     (data / "gantt_aguas_lluvias.csv").write_text(gantt_csv(prog, "4.2", "elemento"), encoding="utf-8")
+    (data / "gantt_electricidad.csv").write_text(gantt_csv(prog, "4.5", "elemento"), encoding="utf-8")
     (data / "gantt_alcantarillado.csv").write_text(gantt_csv(prog, "4.1", "tramo"), encoding="utf-8")
 
 

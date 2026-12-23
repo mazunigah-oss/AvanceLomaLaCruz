@@ -1,5 +1,5 @@
-"""Loma La Cruz: avance de obra vs carta Gantt (terrazas, muros de contención, fundaciones de casas, alcantarillado y
-aguas lluvias)."""
+"""Loma La Cruz: avance de obra vs carta Gantt (terrazas, muros de contención, fundaciones de casas, alcantarillado,
+aguas lluvias y electricidad)."""
 from __future__ import annotations
 
 import base64
@@ -107,6 +107,29 @@ def base_aguas_lluvias() -> pd.DataFrame:
                           "largo": e["largo"]} for e in leer_aguas_lluvias()["elementos"]])
 
 
+def leer_electricidad() -> dict:
+    """Red eléctrica del plano ENEL llevada a este plano (herramientas/electricidad/gen_elec.py): zanjas de media y baja
+    tensión entre cámaras y acometida de cada casa, más las cámaras y la red MT existente."""
+    return _json("electricidad.json")
+
+
+TIPO_ELEC = {"bt": "Baja tensión (zanja y ductos)", "mt": "Media tensión (zanja y ductos)", "acometida": "Acometidas"}
+PLURAL_ELEC = {"bt": "zanjas de baja tensión", "mt": "zanjas de media tensión", "acometida": "acometidas"}
+
+
+def calle_elec(e: dict) -> str:
+    """Por dónde va una zanja: "Pasaje 4", "Calle principal, PK 91 a 139"."""
+    if "pk" not in e:
+        return e.get("calle", "")
+    a, b = e["pk"]
+    return f"Calle principal, PK {a}" + ("" if a == b else f" a {b}")
+
+
+def base_electricidad() -> pd.DataFrame:
+    return pd.DataFrame([{"elemento": storage._elemento_all(e["id"]), "tipo": e["tipo"], "nombre": e["nombre"],
+                          "calle": calle_elec(e), "largo": e["largo"]} for e in leer_electricidad()["elementos"]])
+
+
 def base_sitios() -> pd.DataFrame:
     """Una fila por sitio (terrazas y fundaciones se presentan por sitio)."""
     return pd.DataFrame(sorted(({"sitio": f["sitio"], "tipo": f["tipo"]} for f in leer_plano() if f["elemento"] == "sitio"),
@@ -179,6 +202,12 @@ def cantidades(df: pd.DataFrame, frente: str) -> pd.DataFrame:
         d["cantidad"], d["unidad"] = d["largo"].where(lineal, 1.0), lineal.map({True: "m", False: "un"})
         d = d.sort_values("grupo", key=lambda g: g.map({v: i for i, v in enumerate(
             TIPO_ALL[t] for t in ("colector", "estanque", "dren", "sumidero"))}), kind="stable")
+    elif frente == "electricidad":
+        d["fila"] = d["nombre"] + d["calle"].map(lambda c: f" · {c}" if c else "")
+        d["grupo"] = d["tipo"].map(TIPO_ELEC)
+        zanja = d["tipo"] != "acometida"
+        d["cantidad"], d["unidad"] = d["largo"].where(zanja, 1.0), zanja.map({True: "m", False: "un"})
+        d = d.sort_values("grupo", key=lambda g: g.map({v: i for i, v in enumerate(TIPO_ELEC.values())}), kind="stable")
     else:
         d = d.sort_values("sitio")
         d["fila"], d["grupo"] = "Sitio " + d["sitio"].astype(str), ""
@@ -446,6 +475,54 @@ def mapa_aguas_lluvias(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Fi
                                                  line=dict(color="#1F2328", width=1))))
 
     return plano(muros=lineas, alto=alto, extra=extra, ancho_lineas=4)
+
+
+def capas_electricidad(fig: go.Figure):
+    """Referencias de la red eléctrica: MT existente en gris segmentado y cámaras como círculos (sin estado)."""
+    red = leer_electricidad()
+    xs, ys = _lineas(red["mt_existente"])
+    fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color="#8C93A0", width=2, dash="dash"),
+                             hoverinfo="skip", showlegend=False))
+    cams = red["camaras"]
+    fig.add_trace(go.Scatter(x=[c["x"] for c in cams], y=[c["y"] for c in cams], mode="markers",
+                             marker=dict(size=7, color="white", line=dict(color="#1F2328", width=1.2)),
+                             hovertext=[f"<b>Cámara {c['ci'].replace('C35A', 'C35 (acceso)')}</b>" for c in cams],
+                             hoverinfo="text", showlegend=False))
+
+
+def trazos_electricidad(pinta) -> tuple:
+    """Líneas de las zanjas y capa con las acometidas (más finas, con un triángulo en el empalme) y las referencias.
+    pinta(elemento) devuelve (color, texto)."""
+    zanjas, acometidas = [], []
+    for e in leer_electricidad()["elementos"]:
+        (acometidas if e["tipo"] == "acometida" else zanjas).append((e, *pinta(e)))
+
+    def extra(fig: go.Figure):
+        for e, color, texto in acometidas:
+            xs, ys = _lineas(e["partes"])
+            fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=color, width=2), hoverinfo="text", text=texto,
+                                     showlegend=False))
+        fig.add_trace(go.Scatter(x=[e["punto"][0] for e, *_ in acometidas], y=[e["punto"][1] for e, *_ in acometidas],
+                                 mode="markers", hovertext=[t for *_, t in acometidas], hoverinfo="text", showlegend=False,
+                                 marker=dict(size=8, symbol="triangle-up", color=[c for _, c, _ in acometidas],
+                                             line=dict(color="#1F2328", width=1))))
+        capas_electricidad(fig)
+
+    return [(e["partes"], color, texto) for e, color, texto in zanjas], extra
+
+
+def mapa_electricidad(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
+    by = {r.elemento: r for r in df.itertuples()}
+
+    def pinta(e: dict) -> tuple[str, str]:
+        r = by[storage._elemento_all(e["id"])]
+        valor = getattr(r, columna)
+        lugar = e.get("detalle") or r.calle
+        return (COLOR["No iniciado"] if valor == "Sin fecha" else COLOR.get(valor, "#9AA0A6"),
+                f"<b>{e['nombre']}</b>" + (f"<br>{lugar}" if lugar else "") + f"<br>{e['largo']:.0f} m" + _detalle(r, columna))
+
+    zanjas, extra = trazos_electricidad(pinta)
+    return plano(muros=zanjas, alto=alto, extra=extra, ancho_lineas=5)
 
 
 def mapa_fundaciones(df: pd.DataFrame, columna: str, alto: int = 470) -> go.Figure:
@@ -741,8 +818,9 @@ def pagina_informacion_obra():
 SIN_SEMANA = "Sin semana en el programa"
 COLOR[SIN_SEMANA] = "#7C8798"
 UNIDAD_PLURAL = {"m": "m", "terraza": "terrazas", "estanque": "estanques", "m de dren": "m de dren",
-                 "sumidero": "sumideros"}
-DETALLE_UNIDAD = {"estanque": " (estanques)", "m de dren": " (drenes)", "sumidero": " (sumideros)"}   # filas aparte dentro de una partida
+                 "sumidero": "sumideros", "m de MT": "m de MT", "acometida": "acometidas"}
+DETALLE_UNIDAD = {"estanque": " (estanques)", "m de dren": " (drenes)", "sumidero": " (sumideros)",
+                  "m de MT": " (media tensión)", "acometida": " (acometidas)"}   # filas aparte dentro de una partida
 
 
 def _num(v: float) -> str:
@@ -780,7 +858,7 @@ def items_programa(partida: dict, semana: int) -> pd.DataFrame:
 
 
 def mapa_programa(partida: dict, items: pd.DataFrame, alto: int = 520) -> go.Figure | None:
-    """Tramos de la partida sobre el plano. Solo hay trazado de aguas servidas y aguas lluvias."""
+    """Tramos de la partida sobre el plano. Solo hay trazado de aguas servidas, aguas lluvias y electricidad."""
     if partida["item"] == "4.1":
         red = leer_alcantarillado()
         trazos = [(storage._tramo_alc(t["id"]), f"C.I. {t['desde']} → C.I. {t['hasta']}", t["largo"], t["partes"])
@@ -789,9 +867,19 @@ def mapa_programa(partida: dict, items: pd.DataFrame, alto: int = 520) -> go.Fig
         red = leer_aguas_lluvias()
         trazos = [(e["id"], e["nombre"], e["largo"], e["partes"]) for e in red["elementos"]
                   if e["tipo"] in ("colector", "estanque", "dren", "sumidero")]
-    else:
+    elif partida["item"] != "4.5":
         return None
     by = {pid: r for r in items.itertuples() for pid in r.plano}
+    if partida["item"] == "4.5":
+        def pinta(e: dict) -> tuple[str, str]:
+            r, titulo = by.get(e["id"]), f"<b>{e['nombre']}</b><br>{_num(e['largo'])} m en el plano<br>"
+            if r is None:
+                return COLOR[SIN_SEMANA], titulo + SIN_SEMANA
+            return COLOR[r.estado], (titulo + (f"{r.nombre}<br>" if e["tipo"] == "bt" else "")
+                                     + f"{_semanas_txt(r)}<br><b>{NOMBRE_PROG[r.estado]}</b>")
+
+        zanjas, capas = trazos_electricidad(pinta)
+        return plano(muros=zanjas, alto=alto, extra=capas, ancho_lineas=5)
     lineas = []
     for pid, nombre, largo, partes in trazos:
         r = by.get(pid)
@@ -842,7 +930,7 @@ def pagina_programa_semanal():
             g = it[it["unidad"] == u]
             suma = lambda f: float(g.loc[f, "cantidad"].sum()) if u else None
             filas.append({"Ítem": p["item"], "Partida": p["nombre"] + DETALLE_UNIDAD.get(u, ""),
-                          "Unidad": "m" if u == "m de dren" else UNIDAD_PLURAL.get(u, "sin tramos"), "Completado": suma(g["estado"] == "Listo"),
+                          "Unidad": "m" if u in ("m de dren", "m de MT") else UNIDAD_PLURAL.get(u, "sin tramos"), "Completado": suma(g["estado"] == "Listo"),
                           "En proceso": suma(g["estado"] == "En proceso"),
                           f"Listo al vie {vie}": suma(g["fin"] <= semana), "Total con tramos": suma(g["fin"] > 0),
                           "% programado": None if u in DETALLE_UNIDAD else pct})
@@ -903,7 +991,7 @@ def pagina_programa_semanal():
         a.plotly_chart(mapa, width="stretch", key="m_programa")
         with c:
             en_plano = {pid for ids in it["plano"] for pid in ids}
-            red = leer_alcantarillado()["tramos"] if p["item"] == "4.1" else [
+            red = leer_alcantarillado()["tramos"] if p["item"] == "4.1" else leer_electricidad()["elementos"] if p["item"] == "4.5" else [
                 e for e in leer_aguas_lluvias()["elementos"] if e["tipo"] in ("colector", "estanque", "dren")]
             fuera = [t for t in red if storage._tramo_alc(t["id"]) not in {storage._tramo_alc(i) for i in en_plano}]
             leyenda = [("Listo", "Completado"), ("En proceso", "En proceso"), ("No iniciado", "Por iniciar")]
@@ -917,6 +1005,9 @@ def pagina_programa_semanal():
             if p["item"] == "4.1":
                 st.caption("Los tramos intermedios que el programa no escribe van en la semana del tramo programado al que "
                            "descargan.")
+            elif p["item"] == "4.5":
+                st.caption("Los metros de baja tensión son de calle (PK), como en el programa; cada zanja del plano ENEL va en "
+                           "las semanas de su tramo de calle. Media tensión y acometidas llevan las semanas de su línea.")
             else:
                 st.caption("Drenes: línea \"Cámara Especial albañilería\" del programa, repartida según el orden "
                            "constructivo de los sitios. Sumideros: todos con las semanas de su línea, porque el programa "
@@ -1523,6 +1614,8 @@ with st.sidebar:
               width="stretch", on_click=ir_a, args=("alcantarillado",))
     st.button("Estado Aguas lluvias", type="primary" if ss.frente == "aguas_lluvias" else "secondary",
               width="stretch", on_click=ir_a, args=("aguas_lluvias",))
+    st.button("Estado Electricidad", type="primary" if ss.frente == "electricidad" else "secondary",
+              width="stretch", on_click=ir_a, args=("electricidad",))
     st.button("Estado Pavimento", type="primary" if ss.frente == "pavimento" else "secondary",
               width="stretch", on_click=ir_a, args=("pavimento",))
     st.markdown("### Obra")
@@ -1569,9 +1662,12 @@ MUROS = ss.frente == "muros"
 FUND = ss.frente == "fundaciones"
 ALC = ss.frente == "alcantarillado"
 ALL = ss.frente == "aguas_lluvias"   # red de aguas lluvias: drenes, colectores, estanques y sumideros
-POR_TRAMO = MUROS or ALC or ALL   # muros, alcantarillado y aguas lluvias van por tramo o elemento; terrazas y fundaciones por sitio
+ELEC = ss.frente == "electricidad"   # red del plano ENEL: zanjas MT y BT y acometidas
+POR_ELEMENTO = ALL or ELEC   # redes con elementos de distinto tipo, cada uno con su código
+POR_TRAMO = MUROS or ALC or POR_ELEMENTO   # van por tramo o elemento; terrazas y fundaciones por sitio
+TIPOS, PLURAL = (TIPO_ELEC, PLURAL_ELEC) if ELEC else (TIPO_ALL, PLURAL_ALL)
 TITULO = ("Muros" if MUROS else "Fundaciones" if FUND else "Alcantarillado" if ALC else "Aguas lluvias" if ALL
-          else "Terrazas")
+          else "Electricidad" if ELEC else "Terrazas")
 
 # ---------- encabezado ----------
 st.markdown("<h1 style='margin-bottom:0'>Loma La Cruz</h1>", unsafe_allow_html=True)
@@ -1589,6 +1685,9 @@ try:
     elif ALL:
         gantt = storage.leer_gantt_aguas_lluvias()
         estados = storage.leer_estados_aguas_lluvias()
+    elif ELEC:
+        gantt = storage.leer_gantt_electricidad()
+        estados = storage.leer_estados_electricidad()
     else:
         gantt = gantt_terrazas_por_sitio(storage.leer_gantt())
         estados = estados_terrazas_por_sitio(storage.leer_estados())
@@ -1624,6 +1723,9 @@ elif ALC:
 elif ALL:
     df = estado_a_fecha(base_aguas_lluvias(), gantt, estados, corte, ["elemento"])
     mapa = mapa_aguas_lluvias
+elif ELEC:
+    df = estado_a_fecha(base_electricidad(), gantt, estados, corte, ["elemento"])
+    mapa = mapa_electricidad
 else:
     df = estado_a_fecha(base_sitios(), gantt, estados, corte, ["sitio"])
     mapa = mapa_fundaciones if FUND else mapa_terrazas
@@ -1659,14 +1761,14 @@ elif ALC:
     elif len(sin_gantt):
         st.info(f"Alcantarillado: {len(sin_gantt)} tramos no aparecen en el programa (salen grises en el plano "
                 "planificado y no cuentan en la comparación): " + ", ".join(sin_gantt["tramo"]) + ".")
-elif ALL:
+elif POR_ELEMENTO:
     if len(sin_gantt) == len(df):
-        st.info("Aguas lluvias: aún no está cargado el programa, por eso el plano planificado sale gris "
+        st.info(f"{TITULO}: aún no está cargado el programa, por eso el plano planificado sale gris "
                 "y no hay comparación.")
     elif len(sin_gantt):
-        faltan = [f"{len(g)} de {int((df['tipo'] == t).sum())} {PLURAL_ALL[t]}"
+        faltan = [f"{len(g)} de {int((df['tipo'] == t).sum())} {PLURAL[t]}"
                   + (f" ({', '.join(g['elemento'])})" if len(g) <= 3 else "") for t, g in sin_gantt.groupby("tipo", sort=False)]
-        st.info("Aguas lluvias: el programa no trae fechas para " + ", ".join(faltan)
+        st.info(f"{TITULO}: el programa no trae fechas para " + ", ".join(faltan)
                 + " (salen grises en el plano planificado y no cuentan en las diferencias).")
 elif len(sin_gantt):
     st.info("Sin fechas planificadas (no cuentan en la comparación): sitio "
@@ -1690,17 +1792,21 @@ elif ALC and n_gantt == 0:   # sin programa todavía: se muestra solo el avance 
     c3.metric("Tramos en proceso", int((df["real"] == "En proceso").sum()))
     c4.metric("Planificado", "Sin programa")
 else:
-    elem = "Tramos de muro listos" if MUROS else "Tramos listos" if ALC else "Elementos listos" if ALL else "Fundaciones listas" if FUND else "Sitios con terrazas listas"
+    elem = "Tramos de muro listos" if MUROS else "Tramos listos" if ALC else "Elementos listos" if POR_ELEMENTO else "Fundaciones listas" if FUND else "Sitios con terrazas listas"
     a_ = "a" if FUND else "o"
     c1.metric(f"{elem} (real)", f"{listo_real} / {n_gantt}", help="Solo los que tienen fechas planificadas."
-              + ("" if MUROS or FUND or ALC or ALL else " Un sitio está listo cuando su acceso y su living están listos."))
+              + ("" if POR_TRAMO or FUND else " Un sitio está listo cuando su acceso y su living están listos."))
     c2.metric(f"List{a_}s (planificado)", f"{listo_plan} / {n_gantt}",
               delta=listo_real - listo_plan, delta_color="normal", help="El número de abajo es la diferencia real menos planificado.")
     c3.metric(f"Atrasad{a_}s", cnt.get("Atrasado", 0))
     c4.metric(f"Adelantad{a_}s", cnt.get("Adelantado", 0))
 
-if ALC or ALL:
-    st.caption(termino_programado("Aguas servidas" if ALC else "Aguas lluvias"))
+if ALC or POR_ELEMENTO:
+    st.caption(termino_programado("Aguas servidas" if ALC else "Aguas lluvias" if ALL else "Electricidad MT y BT"))
+if ELEC:
+    fin_bt = df.loc[df["tipo"] == "bt", "fin"].dropna().max()
+    st.caption(f"Ojo: calle por calle, el mismo programa termina la baja tensión antes, el viernes {fecha_txt(fin_bt)}. "
+               "El plano planificado usa las fechas por calle.")
 
 # ---------- modo edición ----------
 if ss.editando:
@@ -1733,14 +1839,17 @@ if ss.editando:
         for (_, a), (_, e) in zip(actual.iterrows(), editado.iterrows()):
             if a["Estado"] != e["Estado"]:
                 cambios.append({"tramo": a["Tramo"], "estado": e["Estado"], "fecha": fecha_cambio})
-    elif ALL:
-        actual = df[["elemento", "tipo", "nombre", "largo", "real"]].reset_index(drop=True)
-        actual["tipo"] = actual["tipo"].map(TIPO_ALL)
-        actual.columns = ["Código", "Tipo", "Elemento", "Largo (m)", "Estado"]
+    elif POR_ELEMENTO:
+        lugar = {"calle": "Calle"} if ELEC else {}
+        nombres = {"elemento": "Código", "tipo": "Tipo", "nombre": "Elemento", **lugar, "largo": "Largo (m)", "real": "Estado"}
+        actual = df[list(nombres)].reset_index(drop=True)
+        actual["tipo"] = actual["tipo"].map(TIPOS)
+        actual.columns = list(nombres.values())
         editado = st.data_editor(
             actual, hide_index=True, width="stretch", height=min(38 * (len(actual) + 1) + 3, 900), key="editor",
-            disabled=["Código", "Tipo", "Elemento", "Largo (m)"],
+            disabled=["Código", "Tipo", "Elemento", *lugar.values(), "Largo (m)"],
             column_config={"Código": st.column_config.TextColumn("Código", width="small"),
+                           "Calle": st.column_config.TextColumn("Calle", width="medium"),
                            "Largo (m)": st.column_config.NumberColumn("Largo (m)", format="%.0f"),
                            "Estado": col_estado("Estado")},
         )
@@ -1776,10 +1885,11 @@ if ss.editando:
                 else:   # terrazas por sitio: el estado se guarda para acceso y living
                     cambios += [{"sitio": int(a["Sitio"]), "terraza": t, "estado": e["Estado"], "fecha": fecha_cambio}
                                 for t in ("acceso", "living")]
-    st.caption(f"**{(len(cambios) // 2) if not (POR_TRAMO or FUND or ALL) else len(cambios)}** cambios sin guardar.")
+    st.caption(f"**{(len(cambios) // 2) if not (POR_TRAMO or FUND) else len(cambios)}** cambios sin guardar.")
     if st.button("Cargar información", type="primary", disabled=not cambios):
         (storage.guardar_estados_muros if MUROS else storage.guardar_estados_fundaciones if FUND
          else storage.guardar_estados_alcantarillado if ALC else storage.guardar_estados_aguas_lluvias if ALL
+         else storage.guardar_estados_electricidad if ELEC
          else storage.guardar_estados)(cambios)
         ss.pop("editor", None)
         ss.guardado = True
@@ -1791,7 +1901,7 @@ if ss.editando:
 # ---------- vistas ----------
 vista = st.segmented_control("Vista", ["Real vs Gantt", "Diferencias", "Tabla por sitio"], key="vista",
                              label_visibility="collapsed",
-                             format_func=lambda v: "Real vs Planificado" if v == "Real vs Gantt" else ("Tabla por tramo" if ALC else "Tabla por elemento" if ALL else "Tabla por muro" if MUROS else v) if v == "Tabla por sitio" else v)
+                             format_func=lambda v: "Real vs Planificado" if v == "Real vs Gantt" else ("Tabla por tramo" if ALC else "Tabla por elemento" if POR_ELEMENTO else "Tabla por muro" if MUROS else v) if v == "Tabla por sitio" else v)
 
 if vista == "Real vs Gantt":
     a, b, c = st.columns([5, 5, 2])
@@ -1810,6 +1920,9 @@ if vista == "Real vs Gantt":
         elif ALL:
             st.caption("Drenes de fondo de patio (borde de los sitios) y colectores (calles) como líneas; estanques de "
                        "retención como rectángulos; sumideros como cuadrados con su descarga. Los círculos son cámaras.")
+        elif ELEC:
+            st.caption("Líneas gruesas: zanjas de media y baja tensión entre cámaras (círculos). Líneas finas: acometidas, con "
+                       "un triángulo en el empalme de cada casa. La línea gris segmentada es la media tensión existente.")
         elif MUROS:
             st.caption("El fondo de patio aún no tiene fechas planificadas, por eso sale gris en el plano planificado.")
         elif not FUND:
@@ -1829,7 +1942,7 @@ elif vista == "Diferencias":
         simbologia(["Coincide", "Atrasado", "Adelantado", "No iniciado"], cnt)
         if ALC:
             st.caption("Los tramos que no están en el programa salen grises en esta vista.")
-        elif ALL:
+        elif POR_ELEMENTO:
             st.caption("Los elementos que no están en el programa salen grises en esta vista.")
         elif MUROS:
             st.caption("El fondo de patio aún no tiene fechas planificadas, por eso sale gris en el plano planificado.")
@@ -1838,7 +1951,7 @@ elif vista == "Diferencias":
                        "planificadas, por eso se ve en blanco.")
 
 else:
-    columna = "Tramo" if ALC else "Elemento" if ALL else "Muro" if MUROS else "Sitio"
+    columna = "Tramo" if ALC else "Elemento" if POR_ELEMENTO else "Muro" if MUROS else "Sitio"
     st.markdown(f"#### {TITULO}: real y planificado · viernes {fecha_txt(corte)}")
     d = cantidades(df, ss.frente)
     for grupo, g in d.groupby("grupo", sort=False):
@@ -1853,6 +1966,7 @@ else:
     st.caption("Lo que está en proceso (amarillo) o listo (verde) suma su cantidad completa. "
                + ("Largo de cada tramo según el plano Urb_ALC_rev15." if ALC else
                   "Largos según el plano all_REV16; estanques y sumideros se cuentan por unidad." if ALL else
+                  "Largo de cada zanja según el plano ENEL; las acometidas se cuentan por unidad." if ELEC else
                   "Largo de cada muro medido en el plano. El muro entre dos sitios usa las fechas del sitio de número menor."
                   if MUROS else "Una fundación por casa." if FUND else
                   "Superficie de acceso más living de cada sitio, medida en el plano (sin fondo de patio)."))
@@ -1869,6 +1983,7 @@ else:
 
 with st.expander("Cómo se compara con lo planificado"):
     el = ("un tramo de muro" if MUROS else "un tramo de alcantarillado" if ALC else "un elemento de aguas lluvias" if ALL
+          else "un elemento de la red eléctrica" if ELEC
           else "la fundación de una casa" if FUND else "un sitio")
     st.markdown(
         "- **Corte semanal**: el avance se mira al viernes de cada semana y el corte cambia el viernes a las 12:00. "
@@ -1889,6 +2004,9 @@ with st.expander("Cómo se compara con lo planificado"):
            "(canaleta 0,3×0,3 rellena de gravilla y dren, con su caja), tramos de colector entre cámaras, estanques de "
            "retención y sumideros dobles con su descarga. Las fechas planificadas de colectores y estanques salen del programa de "
            "urbanización; los drenes salen de la línea Cámara Especial albañilería, según el orden constructivo; los sumideros llevan todos las semanas de su línea." if ALL else
+           "\n- **Electricidad**: la red del plano ENEL. El programa asigna semanas por calle y PK, así que cada zanja de baja "
+           "tensión lleva las de la calle donde cae su punto medio. Las de media tensión llevan todas las semanas de la fila 258 "
+           "y las acometidas las de la fila 264, porque el programa no las separa. Las zanjas del acceso no tienen semana." if ELEC else
            "\n- **Fundaciones**: la Gantt va de *Excavación fundaciones con miniexcavadora* (inicio) a "
            "*Hormigón de fundaciones* (fin)." if FUND else
            "\n- **Terrazas**: se presentan por sitio. El sitio está *Listo* cuando su acceso y su living están listos "

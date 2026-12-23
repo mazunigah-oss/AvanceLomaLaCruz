@@ -79,6 +79,16 @@ Sin el archivo `.streamlit/secrets.toml` corre en modo prueba (guarda en `data/e
 - Fechas planificadas: `data/gantt_aguas_lluvias.csv`, con los colectores, estanques y drenes que tienen semana en el programa de urbanización (lunes de la primera a viernes de la última); lo genera `herramientas/programa_urbanizacion.py`. Los drenes son la línea "Cámara Especial albañilería", repartida según el orden constructivo (`data/orden_constructivo.csv`) en proporción al % de cada semana. Los 15 sumideros llevan todos las semanas de su línea (5.10, SEM 30 a 42), porque el programa no los separa. Si la planilla tiene una hoja `gantt_aguas_lluvias` (elemento, inicio, fin), se usa esa.
 - Estados: hoja `estados_aguas_lluvias` (elemento, estado, fecha, registrado, usuario), la crea la app sola al primer uso.
 
+## Electricidad
+- Plano: `data/electricidad.json` = la red del plano ENEL, llevada al plano de la app ajustando los deslindes. Se regenera con `python3 -I herramientas/electricidad/gen_elec.py <ENEL.dxf> data` (necesita ezdxf, scipy, shapely, numpy y `data/pavimento.json`).
+- Elementos, cada uno con su estado y su código:
+  - 3 zanjas de media tensión, de la cámara C03 al transformador C06 (`MT C03-C04`…; 63 m).
+  - 31 zanjas de baja tensión entre camarillas (`BT C13-C15`…; 730 m; el programa trae 729 m). El plano repite el rótulo C35: la cámara del acceso es `C35A`.
+  - 49 acometidas (`ACOM 1` … `ACOM 48` y `ACOM PORTERIA`).
+- Fechas planificadas: `data/gantt_electricidad.csv`, que genera `herramientas/programa_urbanizacion.py`. El programa trae la baja tensión por calle y PK (filas 266 a 272): cada zanja toma las semanas del tramo de calle donde cae su punto medio. Media tensión: semanas de la fila 258. Acometidas: todas las de la fila 264, porque el programa no las separa. Las 3 zanjas del acceso (`BT C06-C07`, `BT C07-C08`, `BT C07-C35A`) no tienen semana. Si la planilla tiene una hoja `gantt_electricidad` (elemento, inicio, fin), se usa esa.
+- Término de la partida: fila 262 (excavación de zanjas y ductos BT), SEM 39. No incluye el alumbrado, que es otra partida del programa.
+- Estados: hoja `estados_electricidad` (elemento, estado, fecha, registrado, usuario), la crea la app sola al primer uso. Parte vacía.
+
 ## Programa semanal (solo lo planificado)
 - Hoja "Programa semanal": para la semana elegida muestra, por partida, los metros (o terrazas y estanques) que deben estar completados y en proceso, y la lista de tramos. No usa los estados reales.
 - Datos: `data/programa_urbanizacion.json`. Con cada versión nueva del programa de urbanización se regenera con `python3 -I herramientas/programa_urbanizacion.py <programa.xlsx> data/programa_urbanizacion.json` (necesita openpyxl). Lee solo la hoja `PROGRAMA FLUJO (base)`.

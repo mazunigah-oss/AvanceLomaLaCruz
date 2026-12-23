@@ -2812,7 +2812,14 @@
      "nombre": "Calle Principal, PK 0 a 100",
      "unidad": "m",
      "cantidad": 100,
-     "plano": [],
+     "plano": [
+      "BT C09-C10",
+      "BT C10-C11",
+      "BT C10-C12",
+      "BT C12-C13",
+      "BT C12-EDIFICIOS",
+      "BT C13-C14"
+     ],
      "semanas": [
       21,
       22,
@@ -2823,7 +2830,9 @@
      "nombre": "Pasaje 4, PK 0 a 40",
      "unidad": "m",
      "cantidad": 40,
-     "plano": [],
+     "plano": [
+      "BT C13-C15"
+     ],
      "semanas": [
       23,
       24
@@ -2833,7 +2842,15 @@
      "nombre": "Calle Principal, PK 380 a 500",
      "unidad": "m",
      "cantidad": 120,
-     "plano": [],
+     "plano": [
+      "BT C08-C09",
+      "BT C09-C21",
+      "BT C21-C25",
+      "BT C25-C35",
+      "BT C35-C28",
+      "BT C35-C26",
+      "BT C28-C29"
+     ],
      "semanas": [
       24,
       25,
@@ -2844,7 +2861,9 @@
      "nombre": "Pasaje 2, PK 0 a 40",
      "unidad": "m",
      "cantidad": 40,
-     "plano": [],
+     "plano": [
+      "BT C25-C27"
+     ],
      "semanas": [
       26,
       27
@@ -2854,7 +2873,11 @@
      "nombre": "Pasaje 3, PK 0 a 100",
      "unidad": "m",
      "cantidad": 100,
-     "plano": [],
+     "plano": [
+      "BT C21-C22",
+      "BT C22-C23",
+      "BT C23-C24"
+     ],
      "semanas": [
       27,
       28,
@@ -2865,7 +2888,17 @@
      "nombre": "Calle Principal, PK 380 a 100",
      "unidad": "m",
      "cantidad": 280,
-     "plano": [],
+     "plano": [
+      "BT C13-C16",
+      "BT C28-C30",
+      "BT C16-C19",
+      "BT C16-C17",
+      "BT C30-C32",
+      "BT C30-C31",
+      "BT C19-C20",
+      "BT C32-C33",
+      "BT C33-C34"
+     ],
      "semanas": [
       29,
       30,
@@ -2877,10 +2910,1230 @@
      "nombre": "Pasaje 5, PK 0 a 40",
      "unidad": "m",
      "cantidad": 40,
-     "plano": [],
+     "plano": [
+      "BT C17-C18"
+     ],
      "semanas": [
       32,
       33
+     ]
+    },
+    {
+     "nombre": "MT C03 → C04",
+     "unidad": "m de MT",
+     "cantidad": 27.9,
+     "plano": [
+      "MT C03-C04"
+     ],
+     "semanas": [
+      32,
+      33,
+      34,
+      35
+     ]
+    },
+    {
+     "nombre": "MT C04 → C05",
+     "unidad": "m de MT",
+     "cantidad": 13.6,
+     "plano": [
+      "MT C04-C05"
+     ],
+     "semanas": [
+      32,
+      33,
+      34,
+      35
+     ]
+    },
+    {
+     "nombre": "MT C05 → C06",
+     "unidad": "m de MT",
+     "cantidad": 21.1,
+     "plano": [
+      "MT C05-C06"
+     ],
+     "semanas": [
+      32,
+      33,
+      34,
+      35
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 1",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 1"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 2",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 2"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 3",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 3"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 4",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 4"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 5",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 5"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 6",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 6"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 7",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 7"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 8",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 8"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 9",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 9"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 10",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 10"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 11",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 11"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 12",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 12"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 13",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 13"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 14",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 14"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 15",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 15"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 16",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 16"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 17",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 17"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 18",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 18"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 19",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 19"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 20",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 20"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 21",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 21"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 22",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 22"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 23",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 23"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 24",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 24"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 25",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 25"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 26",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 26"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 27",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 27"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 28",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 28"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 29",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 29"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 30",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 30"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 31",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 31"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 32",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 32"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 33",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 33"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 34",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 34"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 35",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 35"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 36",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 36"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 37",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 37"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 38",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 38"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 39",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 39"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 40",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 40"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 41",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 41"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 42",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 42"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 43",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 43"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 44",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 44"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 45",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 45"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 46",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 46"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 47",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 47"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida sitio 48",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM 48"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Acometida portería (servicio común)",
+     "unidad": "acometida",
+     "cantidad": 1,
+     "plano": [
+      "ACOM PORTERIA"
+     ],
+     "semanas": [
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42
      ]
     }
    ]
