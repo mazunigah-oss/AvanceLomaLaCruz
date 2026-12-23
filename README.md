@@ -93,6 +93,7 @@ Sin el archivo `.streamlit/secrets.toml` corre en modo prueba (guarda en `data/e
 - Sitios bajo 100 %: en el plano real se separan en acceso, living y fondo de patio; acceso y living se dan por listos y el % del sitio se asigna tal cual al fondo de patio. Los m³ y los totales siguen siendo los del sitio completo.
 - Tabla por sitio (vista Tablas): Sitio N° | Programado | Real (Plataforma y Fondo Patio) en %, con las columnas de la planilla de Fer. Plataforma = acceso y living. Regla de Fer: un sitio al 100 % hasta el momento se escribe Plataforma 100 % y Fondo Patio 90 %, y cuenta como 100 % en el total.
 - Corte planificado por sitio: 100 % al cierre de la semana en que el programa excava el sitio (el programa los llama "Terraza N").
+- Totales de la partida (métricas y pie de la tabla por sitio): acumulado de la fila 16 del programa, "Excavación en terreno natural" (Fer, 23 dic 2026): 91,6 % planificado a la SEM 25. Las marcas por sitio terminan en la SEM 15 y la fila 16 en la SEM 27; el programa no trae cómo repartir por sitio lo que queda. El real del pie sale de los sitios, sin escarpe.
 - m³ de toda la partida, rellenos incluidos y sin las líneas PROFORMA, y semanas por sitio: `data/movimiento_tierra.json`. Con cada versión nueva del programa se regenera con `python3 -I herramientas/movimiento_tierra.py <programa.xlsx> data/movimiento_tierra.json` (necesita openpyxl). El planificado sale de `PROGRAMA FLUJO (base)` y el real de `AVANCE (INGRESO)`.
 
 ## Pavimento
