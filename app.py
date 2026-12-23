@@ -740,8 +740,9 @@ def pagina_informacion_obra():
 # cuáles en proceso, y cuántos metros suman. No lee estados reales.
 SIN_SEMANA = "Sin semana en el programa"
 COLOR[SIN_SEMANA] = "#7C8798"
-UNIDAD_PLURAL = {"m": "m", "terraza": "terrazas", "estanque": "estanques", "m de dren": "m de dren"}
-DETALLE_UNIDAD = {"estanque": " (estanques)", "m de dren": " (drenes)"}   # filas aparte dentro de una partida
+UNIDAD_PLURAL = {"m": "m", "terraza": "terrazas", "estanque": "estanques", "m de dren": "m de dren",
+                 "sumidero": "sumideros"}
+DETALLE_UNIDAD = {"estanque": " (estanques)", "m de dren": " (drenes)", "sumidero": " (sumideros)"}   # filas aparte dentro de una partida
 
 
 def _num(v: float) -> str:
@@ -751,6 +752,19 @@ def _num(v: float) -> str:
 
 def lunes_de(prog: dict, semana: int) -> date:
     return date.fromisoformat(prog["lunes_semana_1"]) + timedelta(days=7 * (semana - 1))
+
+
+def termino_programado(partida: str) -> str:
+    """Término planificado de una partida, para el pie de su hoja."""
+    prog = _json("programa_urbanizacion.json")
+    t = next(p for p in prog["partidas"] if p["nombre"] == partida)["termino"]
+    vie = lambda s: fecha_txt(lunes_de(prog, s) + timedelta(days=4))
+    return (f"**Término planificado: viernes {vie(t['semana'])}**, según la fila {t['fila']} de PROGRAMA FLUJO (base), "
+            f"\"{_linea_corta(t['linea'])}\". Toda la partida, con sus terminaciones: viernes {vie(t['partida'])}.")
+
+
+def _linea_corta(nombre: str) -> str:
+    return " + ".join(re.split(r", | ?/", parte)[0].strip() for parte in nombre.split(" + ")[:2])
 
 
 def estado_programado(semanas: list[int], semana: int) -> str:
@@ -773,7 +787,7 @@ def mapa_programa(partida: dict, items: pd.DataFrame, alto: int = 520) -> go.Fig
     elif partida["item"] == "4.2":
         red = leer_aguas_lluvias()
         trazos = [(e["id"], e["nombre"], e["largo"], e["partes"]) for e in red["elementos"]
-                  if e["tipo"] in ("colector", "estanque", "dren")]
+                  if e["tipo"] in ("colector", "estanque", "dren", "sumidero")]
     else:
         return None
     by = {pid: r for r in items.itertuples() for pid in r.plano}
@@ -783,7 +797,7 @@ def mapa_programa(partida: dict, items: pd.DataFrame, alto: int = 520) -> go.Fig
         if r is None:
             lineas.append((partes, COLOR[SIN_SEMANA], f"<b>{nombre}</b><br>{_num(largo)} m en el plano<br>{SIN_SEMANA}"))
         else:
-            medida = "Estanque" if r.unidad == "estanque" else f"{_num(r.cantidad)} m"
+            medida = r.unidad.capitalize() if r.unidad in ("estanque", "sumidero") else f"{_num(r.cantidad)} m"
             lineas.append((partes, COLOR[r.estado], f"<b>{r.nombre}</b><br>{medida}<br>{_semanas_txt(r)}"
                                                     f"<br><b>{NOMBRE_PROG[r.estado]}</b>"))
 
@@ -846,6 +860,16 @@ def pagina_programa_semanal():
                "\"sin tramos\" solo tienen ese porcentaje en el programa (gas viene con cantidad 0). En electricidad, alumbrado, telecomunicaciones, "
                "citofonía y pavimentación los metros son de calle (PK), no de ducto ni de solera.")
 
+    st.markdown("#### Término planificado por partida")
+    vie_txt = lambda s: fecha_txt(lunes_de(prog, s) + timedelta(days=4))
+    st.markdown(_tabla_html([[p["item"], p["nombre"], f"{_linea_corta(p['termino']['linea'])} (fila {p['termino']['fila']})",
+                              f"<b>{vie_txt(p['termino']['semana'])}</b>", vie_txt(p["termino"]["partida"])]
+                             for p in prog["partidas"] if p["termino"]],
+                            ["Ítem", "Partida", "Línea principal", "Termina la línea", "Termina toda la partida"]),
+                unsafe_allow_html=True)
+    st.caption("Viernes de la última semana con avance programado. Toda la partida incluye cámaras, tapas y terminaciones. "
+               "No se consideran las líneas PROFORMA. Muros y fundaciones se rigen por su propia carta Gantt.")
+
     # detalle de una partida
     con_tramos = [p for p in prog["partidas"] if p["items"]]
     nombre = st.pills("Ver los tramos de", [p["nombre"] for p in con_tramos], default="Aguas servidas",
@@ -894,7 +918,8 @@ def pagina_programa_semanal():
                            "descargan.")
             else:
                 st.caption("Drenes: línea \"Cámara Especial albañilería\" del programa, repartida según el orden "
-                           "constructivo de los sitios.")
+                           "constructivo de los sitios. Sumideros: todos con las semanas de su línea, porque el programa "
+                           "no los separa.")
 
     def tabla(estado: str):
         g = it[it["estado"] == estado]
@@ -1178,6 +1203,7 @@ def pagina_movimiento_tierra():
     c3.metric("% real", ver_real(pct_txt(100 * real / total)),
               delta=f"{100 * (real - plan) / total:.1f} puntos".replace(".", ",") if hay_real else None)
     c4.metric("% planificado", pct_txt(100 * plan / total))
+    st.caption(termino_programado("Movimiento de tierra en extensión"))
     if not hay_real:
         st.info(f"El programa trae m³ reales hasta la SEM {ultima} (viernes {fecha_txt(viernes_[ultima - 1])}). "
                 "Para esta semana se muestra solo lo planificado.")
@@ -1199,7 +1225,7 @@ def pagina_movimiento_tierra():
             simbologia_calor()
         st.caption("El color de cada sitio mide solo **escarpe y corte**, no los rellenos. En los sitios bajo 100 % el acceso y el "
                    "living se dan por listos y el % se asigna al fondo de patio. Los totales de arriba son de toda "
-                   "la partida, rellenos incluidos."
+                   "la partida, rellenos incluidos y sin las líneas PROFORMA."
                    + (f" **Punto naranja**: m³ adicionales a botadero, {_num(extra['adicional'].sum())} m³ en {len(extra)} sitios; "
                       "no suman al % ni a los totales." if len(extra) else ""))
         if sin_dato:
@@ -1234,7 +1260,7 @@ def pagina_movimiento_tierra():
                        "completo; en los sitios bajo 100 % lo que falta se asigna al fondo de patio.")
     st.caption("Corte real por sitio: lámina \"Avance y Proyección Corte TERR\" al 18 dic 2026, más lo cargado en la app. "
                "Corte planificado: 100 % al cierre de la semana en que el programa excava el sitio. "
-               f"m³ de la partida: {prog['programa']}.")
+               f"m³ de la partida: {prog['programa']}, sin las líneas PROFORMA.")
 
 
 # ---------- hoja Pavimento ----------
@@ -1381,7 +1407,8 @@ def pagina_pavimento():
     c1.metric("Corte real", pct_txt(pct_real), delta=f"{pct_real - pct_plan:.1f} puntos".replace(".", ","))
     c2.metric("Corte planificado", pct_txt(pct_plan))
     c3.metric("Corte real (m³)", f"{_num(round(total * pct_real / 100))} de {_num(total)}")
-    st.caption("El avance es solo del **corte** de las calles (con escarpe). La pavimentación misma aún no parte.")
+    st.caption("El avance es solo del **corte** de las calles (con escarpe). La pavimentación misma aún no parte. "
+               + termino_programado("Pavimentación"))
 
     vista = st.segmented_control("Vista", ["Real vs Planificado", "Tabla"], default="Real vs Planificado", key="vista_pav",
                                  label_visibility="collapsed") or "Real vs Planificado"
@@ -1623,6 +1650,9 @@ else:
     c3.metric(f"Atrasad{a_}s", cnt.get("Atrasado", 0))
     c4.metric(f"Adelantad{a_}s", cnt.get("Adelantado", 0))
 
+if ALC or ALL:
+    st.caption(termino_programado("Aguas servidas" if ALC else "Aguas lluvias"))
+
 # ---------- modo edición ----------
 if ss.editando:
     st.subheader(f"Actualizar Estado {TITULO}")
@@ -1809,7 +1839,7 @@ with st.expander("Cómo se compara con lo planificado"):
            "\n- **Aguas lluvias**: la red del plano all_REV16, cada elemento con su estado: drenes de fondo de patio "
            "(canaleta 0,3×0,3 rellena de gravilla y dren, con su caja), tramos de colector entre cámaras, estanques de "
            "retención y sumideros dobles con su descarga. Las fechas planificadas de colectores y estanques salen del programa de "
-           "urbanización; los drenes salen de la línea Cámara Especial albañilería, según el orden constructivo; los sumideros no vienen en él." if ALL else
+           "urbanización; los drenes salen de la línea Cámara Especial albañilería, según el orden constructivo; los sumideros llevan todos las semanas de su línea." if ALL else
            "\n- **Fundaciones**: la Gantt va de *Excavación fundaciones con miniexcavadora* (inicio) a "
            "*Hormigón de fundaciones* (fin)." if FUND else
            "\n- **Terrazas**: se presentan por sitio. El sitio está *Listo* cuando su acceso y su living están listos "

@@ -5,12 +5,15 @@
 Lee la hoja "PROGRAMA FLUJO (base)"; nunca "AVANCE (INGRESO)", que trae el avance real. De cada partida saca:
 - items: los tramos (terrazas, estanques) que el programa marca con X, con las semanas marcadas y su largo;
 - pct: % programado de la partida en cada semana, ponderado por monto UF (igual que la hoja "Programa Avance");
+- termino: la semana en que termina la línea principal de la partida (LINEA_TERMINO) y la última de toda la partida;
 - linea: la línea en metros de la tubería (cantidad y % semanal), para contrastar con la suma de los tramos.
+Las líneas que dicen PROFORMA no se consideran (Fer, 23 dic 2026).
 Dos reglas de Fer (22 dic 2026) completan lo que el programa no trae tramo por tramo:
 - alcantarillado: los tramos intermedios que no están escritos toman la semana de la línea del programa a la que
   descargan aguas abajo;
 - la línea "Cámara Especial albañilería" son los drenes de fondo de patio: se reparten según el orden constructivo,
   en proporción al % de cada semana.
+Los sumideros tampoco vienen uno por uno: todos llevan las semanas de su línea, de la primera a la última.
 También deja en gantt_alcantarillado.csv y gantt_aguas_lluvias.csv (misma carpeta) las fechas de cada tramo o elemento:
 del lunes de la primera semana marcada al viernes de la última.
 Necesita openpyxl.
@@ -37,6 +40,13 @@ PARTIDAS = {1: ("1.1", "Instalación de faenas"), 2: ("2.1", "Obras previas edif
 # Confirmado por Fer (16 dic 2026): "CI 57 a CI 42" abarca los tramos sin línea propia desde la C.I. 46
 ABARCA = {"57-42": ["46-47", "47-48", "48-49", "49-50", "52-53", "53-54", "54-55", "55-56", "56-57"]}
 LINEA_DRENES = "Cámara Especial albañilería"
+LINEA_SUMIDEROS = "Sumidero tipo S-3"
+# Línea que define el término de cada partida. Movimiento de tierra la indicó Fer (fila 16, 23 dic 2026); en las demás se
+# tomó la equivalente: la tubería, o la excavación con ductos donde los ductos van en la misma línea; en pavimentación, el
+# corte, que es lo que mide la app.
+# Muros no lleva: se rige por su propia carta Gantt.
+LINEA_TERMINO = {1: "1.1", 2: "2.1", 3: "3.1.2", 4: "4.5", 5: "5.5", 6: "6.4", 7: "7.2", 8: "8.2.1", 9: "9.1.1",
+                 10: "10.1.1", 11: "11.1.1", 12: "12.1", 13: "13.2"}
 LINEA = {4: "Colector PVC", 5: "HDPE", 6: "Tubería HDPE"}
 
 
@@ -127,9 +137,9 @@ def main(xlsx: str, salida: str):
     ids_all = {e["id"] for e in red_all}
     with open(data / "orden_constructivo.csv", encoding="utf-8") as f:
         orden = [int(r["sitio"]) for r in sorted(csv.DictReader(f), key=lambda r: int(r["orden"]))]
-    partidas = {c: {"item": i, "nombre": n, "monto_uf": 0, "pct": [0.0] * N_SEM, "linea": None, "items": []}
+    partidas = {c: {"item": i, "nombre": n, "monto_uf": 0, "pct": [0.0] * N_SEM, "termino": None, "linea": None, "items": []}
                 for c, (i, n) in PARTIDAS.items()}
-    cap, sin_leer = 0, []
+    cap, sin_leer, lineas = 0, [], {c: [] for c in PARTIDAS}
     for r in range(9, ws.max_row + 1):
         cod, texto = ws.cell(r, 3).value, ws.cell(r, 4).value
         if not isinstance(texto, str):
@@ -139,31 +149,39 @@ def main(xlsx: str, salida: str):
         if cod is not None:
             if str(cod).strip().isdigit():                       # encabezado de capítulo
                 cap = int(cod)
-                partidas[cap]["monto_uf"] = round(monto, 2)
-            elif ws.cell(r, 5).value:                            # línea con cantidad y % por semana
+                en_rellenos = False
+            elif ws.cell(r, 5).value and "PROFORMA" not in texto.upper():   # línea con cantidad y % por semana
                 p = partidas[cap]
                 pct = [v if isinstance(v, (int, float)) else 0 for v in sem]
-                p["pct"] = [a + monto * v / p["monto_uf"] for a, v in zip(p["pct"], pct)]
+                lineas[cap].append({"item": str(cod).strip(), "fila": r, "nombre": " ".join(texto.split()), "monto": monto,
+                                    "pct": pct})
+                en_rellenos = en_rellenos or texto.startswith("Rellenos controlados")
                 if cap == 5 and texto.startswith(LINEA_DRENES):
                     p["items"] += reparto_drenes(red_all, orden, pct)
+                if cap == 5 and texto.startswith(LINEA_SUMIDEROS):
+                    p["items"] += [{"nombre": e["nombre"], "unidad": "sumidero", "cantidad": 1, "plano": [e["id"]],
+                                    "semanas": [k + 1 for k, v in enumerate(pct) if v]}
+                                   for e in red_all if e["tipo"] == "sumidero"]
                 if cap in LINEA and texto.startswith(LINEA[cap]):
                     p["linea"] = {"nombre": " ".join(re.split(r" \+ |,", texto)[0].split()), "cantidad": ws.cell(r, 6).value,
                                   "pct": [round(v, 6) for v in pct]}
             continue
         semanas = [k + 1 for k, v in enumerate(sem) if str(v).strip().upper() == "X"]
-        if not cap or not semanas:
+        if not cap or not semanas or (cap == 3 and en_rellenos):   # el término de cada sitio es el de su excavación
             continue
         it = item(cap, texto, ws.cell(r, 6).value, ids_all)
         if it is None:
             sin_leer.append((r, texto))
             continue
-        previo = next((x for x in partidas[cap]["items"] if x["nombre"] == it["nombre"]), None)
-        if previo:       # terrazas: aparecen en excavación y otra vez en rellenos controlados
-            previo["semanas"] = sorted(set(previo["semanas"] + semanas))
-        else:
-            partidas[cap]["items"].append({**it, "semanas": semanas})
-    for p in partidas.values():
-        p["pct"] = [round(v, 6) for v in p["pct"]]
+        partidas[cap]["items"].append({**it, "semanas": semanas})
+    ultima = lambda pct: max(k + 1 for k, v in enumerate(pct) if v)
+    for c, p in partidas.items():
+        p["monto_uf"] = round(sum(l["monto"] for l in lineas[c]), 2)
+        p["pct"] = [round(sum(l["monto"] * l["pct"][k] for l in lineas[c]) / p["monto_uf"], 6) for k in range(N_SEM)]
+        if c in LINEA_TERMINO:
+            l = next(l for l in lineas[c] if l["item"] == LINEA_TERMINO[c])
+            p["termino"] = {"linea": l["nombre"], "fila": l["fila"], "semana": ultima(l["pct"]),
+                            "partida": max(ultima(x["pct"]) for x in lineas[c])}
     if sin_leer:
         sys.exit(f"Filas con X que no se pudieron interpretar: {sin_leer}")
     partidas[4]["items"] += tramos_intermedios(red_alc, partidas[4]["items"])
