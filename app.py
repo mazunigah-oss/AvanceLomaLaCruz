@@ -980,17 +980,55 @@ def corte_por_sitio(prog: dict, cargados: pd.DataFrame, corte: date) -> pd.DataF
     return pd.DataFrame(filas).astype({"real": float, "real_m3": float})
 
 
+TERRAZA_NOMBRE = {"acceso": "acceso", "living": "living", "fondo_patio": "fondo de patio"}
+
+
+def dividido(r) -> bool:
+    """Sitio con corte real bajo 100 %: su acceso y su living se dan por listos y el % es de su fondo de patio (Fer, 23 dic
+    2026). Los m³ siguen siendo los del sitio completo."""
+    return not pd.isna(r.real) and r.real < 100
+
+
+def punto_rotulo(xs, ys, numero: tuple[float, float]) -> tuple[float, float]:
+    """Punto dentro del polígono para escribir su %: lo más adentro posible y sin tocar el número del sitio."""
+    lados = list(zip(xs, ys, xs[1:] + xs[:1], ys[1:] + ys[:1]))
+
+    def holgura(x: float, y: float) -> float:
+        """Distancia al borde más cercano; negativa si el punto queda afuera."""
+        dentro, dist = False, float("inf")
+        for a, b, c, d in lados:
+            if (b > y) != (d > y) and x < a + (c - a) * (y - b) / (d - b):
+                dentro = not dentro
+            largo2 = (c - a) ** 2 + (d - b) ** 2
+            t = min(max(((x - a) * (c - a) + (y - b) * (d - b)) / largo2, 0), 1) if largo2 else 0
+            dist = min(dist, ((x - a - t * (c - a)) ** 2 + (y - b - t * (d - b)) ** 2) ** 0.5)
+        return dist if dentro else -dist
+
+    n = 24
+    puntos = [(min(xs) + (max(xs) - min(xs)) * i / n, min(ys) + (max(ys) - min(ys)) * k / n)
+              for i in range(1, n) for k in range(1, n)]
+    # espacio que ocupan juntos el número y el %, en unidades del plano
+    libres = [p for p in puntos if abs(p[0] - numero[0]) > 300 or abs(p[1] - numero[1]) > 190]
+    return max(libres or puntos, key=lambda p: holgura(*p))
+
+
 def mapa_movimiento_tierra(df: pd.DataFrame, columna: str, prog: dict, alto: int = 520) -> go.Figure:
     by = {r.sitio: r for r in df.itertuples()}
     vie = lambda s: fecha_txt(lunes_de(prog, s) + timedelta(days=4))
 
     def sitios(fig: go.Figure):
         for f in leer_plano():
-            if f["elemento"] != "sitio":
-                continue
             r = by[f["sitio"]]
-            _poligono(fig, f["x"], f["y"], color_calor(getattr(r, columna)), BORDE_SITIO, 0.8,
-                      f"<b>Sitio {r.sitio}</b><br>Escarpe y corte: {_num(r.m3)} m³<br>Real: {pct_txt(r.real, SIN_DATO.lower())}"
+            partido = columna == "real" and dividido(r)
+            if (f["elemento"] == "sitio") == partido:      # el sitio dividido se pinta por acceso, living y fondo de patio
+                continue
+            valor, titulo = getattr(r, columna), f"<b>Sitio {r.sitio}</b>"
+            if partido:
+                valor = r.real if f["elemento"] == "fondo_patio" else 100
+                titulo = f"<b>Sitio {r.sitio} · {TERRAZA_NOMBRE[f['elemento']]}: {pct_txt(valor)}</b>"
+            _poligono(fig, f["x"], f["y"], color_calor(valor), BORDE_SITIO, 0.8,
+                      titulo + f"<br>Escarpe y corte{' del sitio' if partido else ''}: {_num(r.m3)} m³"
+                      + (f"<br>Real: {_num(round(r.real_m3))} m³" if partido else f"<br>Real: {pct_txt(r.real, SIN_DATO.lower())}")
                       + ("" if pd.isna(r.real) else f" (al {fecha_txt(r.desde)})")
                       + (f"<br>Adicional: {_num(r.adicional)} m³ a botadero" if columna == "real" and r.adicional else "")
                       + f"<br>Planificado: {pct_txt(r.plan)}<br>Corte programado: semana del {vie(r.excavacion)}"
@@ -999,10 +1037,15 @@ def mapa_movimiento_tierra(df: pd.DataFrame, columna: str, prog: dict, alto: int
     def porcentajes(fig: go.Figure):
         # el 100 % ya lo dice el verde: se escribe solo el % de lo que falta y "s/d" donde no hay dato
         num = [n for n in leer_contexto()["numeros"] if not getattr(by[n["sitio"]], columna) >= 100]
+        numero = {n["sitio"]: (n["x"], n["y"]) for n in num}
+        en_patio = {f["sitio"]: punto_rotulo(f["x"], f["y"], numero[f["sitio"]]) for f in leer_plano()
+                    if f["elemento"] == "fondo_patio" and columna == "real" and dividido(by[f["sitio"]])}
+        puntos = [en_patio.get(n["sitio"], (n["x"], n["y"])) for n in num]
         valor = lambda n: getattr(by[n["sitio"]], columna)
-        fig.add_trace(go.Scatter(x=[n["x"] for n in num], y=[n["y"] for n in num], mode="text",
-                                 # dos líneas en blanco arriba: queda justo bajo el número del sitio
-                                 text=[" <br> <br>" + ("s/d" if pd.isna(valor(n)) else f"{valor(n):.0f} %") for n in num],
+        fig.add_trace(go.Scatter(x=[p[0] for p in puntos], y=[p[1] for p in puntos], mode="text",
+                                 # fuera del fondo de patio, dos líneas en blanco arriba: queda justo bajo el número del sitio
+                                 text=[("" if n["sitio"] in en_patio else " <br> <br>")
+                                       + ("s/d" if pd.isna(valor(n)) else f"{valor(n):.0f} %") for n in num],
                                  textposition="middle center", textfont=dict(size=10, color="#1F2328"),
                                  hoverinfo="skip", showlegend=False))
 
@@ -1082,6 +1125,7 @@ def editar_movimiento_tierra(df: pd.DataFrame):
             st.error("Clave incorrecta.")
         return
     st.caption("Cambia el % de escarpe y corte de cada sitio (0 a 100, sin contar rellenos) y presiona **Cargar información**. "
+               "Bajo 100 %, el plano da por listos el acceso y el living y asigna ese % al fondo de patio. "
                f"Queda con fecha de corte **viernes {fecha_txt(CORTE_ACTUAL)}**.")
     actual = pd.DataFrame({"Sitio": df["sitio"], "Escarpe y corte (m³)": df["m3"], "Avance (%)": df["real"]})
     editado = st.data_editor(
@@ -1153,7 +1197,8 @@ def pagina_movimiento_tierra():
         with c:
             st.write("")
             simbologia_calor()
-        st.caption("El color de cada sitio mide solo **escarpe y corte**, no los rellenos. Los totales de arriba son de toda "
+        st.caption("El color de cada sitio mide solo **escarpe y corte**, no los rellenos. En los sitios bajo 100 % el acceso y el "
+                   "living se dan por listos y el % se asigna al fondo de patio. Los totales de arriba son de toda "
                    "la partida, rellenos incluidos."
                    + (f" **Punto naranja**: m³ adicionales a botadero, {_num(extra['adicional'].sum())} m³ en {len(extra)} sitios; "
                       "no suman al % ni a los totales." if len(extra) else ""))
@@ -1180,11 +1225,13 @@ def pagina_movimiento_tierra():
             m3_sitio = lambda v, p: SIN_DATO if pd.isna(v) else f"{_num(round(v))} m³ · {pct_txt(p)}"
             hay, geo = sin_dato < len(df), df["m3"].sum()
             tabla_comparacion(
-                [(f"Sitio {r.sitio}", (m3_sitio(r.real_m3, r.real), r.real / 100), (m3_sitio(r.plan_m3, r.plan), r.plan / 100))
+                [(f"Sitio {r.sitio}" + (f"<br><span style='font-size:0.82rem;color:#6B727A'>Acceso y living listos · fondo de patio "
+                                         f"{pct_txt(r.real)}</span>" if dividido(r) else ""), (m3_sitio(r.real_m3, r.real), r.real / 100), (m3_sitio(r.plan_m3, r.plan), r.plan / 100))
                  for r in df.itertuples()], "Sitio",
                 [(f"Total (m³) de {_num(geo)}", _num(round(df["real_m3"].sum())) if hay else "—", _num(round(df["plan_m3"].sum()))),
                  ("% de avance", pct_txt(100 * df["real_m3"].sum() / geo) if hay else "—", pct_txt(100 * df["plan_m3"].sum() / geo))])
-            st.caption("Solo escarpe y corte, en m³ geométricos (sin esponjamiento); no incluye rellenos.")
+            st.caption("Solo escarpe y corte, en m³ geométricos (sin esponjamiento); no incluye rellenos. Los m³ y el % son del sitio "
+                       "completo; en los sitios bajo 100 % lo que falta se asigna al fondo de patio.")
     st.caption("Corte real por sitio: lámina \"Avance y Proyección Corte TERR\" al 18 dic 2026, más lo cargado en la app. "
                "Corte planificado: 100 % al cierre de la semana en que el programa excava el sitio. "
                f"m³ de la partida: {prog['programa']}.")
