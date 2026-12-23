@@ -664,8 +664,8 @@
     0.003109
    ],
    "termino": {
-    "linea": "Colector PVC-U SN8 ø 200 mm + UD PVC SN8 ø 110 mm + Tee + Machon + Pruebas + Inpeccion + dado refuerzo",
-    "fila": 124,
+    "linea": "Relleno lateral con arena + Mat Excavacion + Excedentes + LAB",
+    "fila": 125,
     "semana": 31,
     "partida": 44
    },
@@ -1411,8 +1411,8 @@
     0.001632
    ],
    "termino": {
-    "linea": "HDPE estructurante, Ø = 150 mm, 200mm, 300mm, 375mm, 450mm, 600mm (1001,60ml) +Prueba",
-    "fila": 174,
+    "linea": "Relleno con arena / Mat Exca / Excedentes + LAB",
+    "fila": 175,
     "semana": 32,
     "partida": 44
    },
