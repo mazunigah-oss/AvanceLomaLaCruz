@@ -41,11 +41,11 @@ PARTIDAS = {1: ("1.1", "Instalación de faenas"), 2: ("2.1", "Obras previas edif
 ABARCA = {"57-42": ["46-47", "47-48", "48-49", "49-50", "52-53", "53-54", "54-55", "55-56", "56-57"]}
 LINEA_DRENES = "Cámara Especial albañilería"
 LINEA_SUMIDEROS = "Sumidero tipo S-3"
-# Línea que define el término de cada partida. Movimiento de tierra la indicó Fer (fila 16, 23 dic 2026); en las demás se
-# tomó la equivalente: la tubería, o la excavación con ductos donde los ductos van en la misma línea; en pavimentación, el
-# corte, que es lo que mide la app.
+# Línea que define el término de cada partida. Fer indicó cuatro (23 dic 2026): movimiento de tierra (fila 16),
+# alcantarillado (fila 125, relleno), aguas lluvias (fila 175, relleno) y el corte de pavimento (fila 333). En las demás se
+# tomó el trabajo principal: la tubería, o la excavación con ductos donde los ductos van en la misma línea.
 # Muros no lleva: se rige por su propia carta Gantt.
-LINEA_TERMINO = {1: "1.1", 2: "2.1", 3: "3.1.2", 4: "4.5", 5: "5.5", 6: "6.4", 7: "7.2", 8: "8.2.1", 9: "9.1.1",
+LINEA_TERMINO = {1: "1.1", 2: "2.1", 3: "3.1.2", 4: "4.3", 5: "5.4", 6: "6.4", 7: "7.2", 8: "8.2.1", 9: "9.1.1",
                  10: "10.1.1", 11: "11.1.1", 12: "12.1", 13: "13.2"}
 LINEA = {4: "Colector PVC", 5: "HDPE", 6: "Tubería HDPE"}
 
