@@ -1138,26 +1138,37 @@ def tabla_comparacion(filas: list[tuple], cabecera: str, totales: list[tuple],
         + "</tfoot></table></div>", unsafe_allow_html=True)
 
 
+PATIO_AL_DIA = 90                        # % del fondo de patio cuando el sitio está al 100 % hasta el momento (Fer, 23 dic 2026)
+
+
 def tabla_corte_sitios(df: pd.DataFrame):
-    """Sitio | Programado | Real (plataforma y fondo de patio) en %, con el formato y los colores de la planilla de Fer
-    (23 dic 2026). Plataforma = acceso y living: bajo 100 % se dan por listos y lo que falta queda en el fondo de patio."""
-    linea = "border:0;border-right:1px solid #1F2328;border-bottom:1px solid #1F2328"
-    cab = f"{linea};background:#CC6600;color:white;text-align:center;font-weight:700;padding:5px 8px;line-height:1.35"
-    celda = lambda texto, fondo: f"<td style='{linea};background:{fondo};color:#1F2328;text-align:center;padding:4px 8px'>{texto}</td>"
-    real = lambda p: celda(pct_txt(p, SIN_DATO), "#D9E1F2")
-    filas = "".join(
-        f"<tr>{celda(f'{r.sitio:02d}', '#CCCC00')}{celda(pct_txt(r.plan), '#92D050' if r.plan >= 100 else '#FFFFFF')}"
-        f"{real(100 if dividido(r) else r.real)}{real(r.real)}</tr>" for r in df.itertuples())
+    """Sitio | Programado | Real (plataforma y fondo de patio) en %, con las columnas de la planilla de Fer (23 dic 2026).
+    Plataforma = acceso y living. Un sitio al 100 % se escribe plataforma 100 % y fondo de patio 90 %: está completo hasta
+    el momento, por eso va en verde. Bajo 100 %, la plataforma se da por lista y el fondo de patio lleva su %."""
+    borde = "border:0;border-bottom:1px solid #E3E6EA;padding:5px 12px;text-align:center"
+    cab = "background:#1F2328;color:white;border:0;padding:6px 12px;text-align:center"
+    pie = "background:#E9ECF0;color:#1F2328;border:0;padding:7px 12px;font-weight:700;text-align:center"
+
+    def celda(p: float, completo: bool) -> str:
+        if pd.isna(p) or p <= 0:
+            return f"<td style='{borde};color:#8A9099'>{pct_txt(p, SIN_DATO)}</td>"
+        return f"<td style='{borde};background:{'#D5EEDC' if completo else '#FBEFC4'};color:#1F2328'>{pct_txt(p)}</td>"
+
+    filas = ""
+    for r in df.itertuples():
+        completo = r.real >= 100
+        plataforma = r.real if pd.isna(r.real) else 100
+        patio = PATIO_AL_DIA if completo else r.real
+        filas += (f"<tr><td style='{borde}'>{r.sitio:02d}</td>{celda(r.plan, r.plan >= 100)}"
+                  f"{celda(plataforma, True)}{celda(patio, completo)}</tr>")
     geo, hay = df["m3"].sum(), df["real"].notna().any()
-    pie = f"{linea};background:#E9ECF0;color:#1F2328;text-align:center;font-weight:700;padding:6px 8px"
     subtitulos = "".join(f"<th style='{cab}'>{t}<br>(unid)</th>" for t in ("Sitio", "Plataforma", "Fondo Patio"))
     st.markdown(
-        "<div style='max-height:640px;overflow:auto;border:1px solid #1F2328'>"
-        "<table style='width:100%;border-collapse:separate;border-spacing:0;margin:0;font-size:0.95rem'>"
+        "<div style='max-height:640px;overflow:auto;border:1px solid #D0D4DA;border-radius:8px'>"
+        "<table style='width:100%;border-collapse:separate;border-spacing:0;margin:0;font-size:0.92rem'>"
         "<thead style='position:sticky;top:0;z-index:1'>"
         f"<tr><th rowspan='2' style='{cab}'>SITIO N°</th><th style='{cab}'>PROGRAMADO</th><th colspan='2' style='{cab}'>REAL</th></tr>"
-        f"<tr>{subtitulos}</tr>"
-        f"</thead><tbody>{filas}</tbody><tfoot style='position:sticky;bottom:0'>"
+        f"<tr>{subtitulos}</tr></thead><tbody>{filas}</tbody><tfoot style='position:sticky;bottom:0'>"
         f"<tr><td style='{pie}'>Total</td><td style='{pie}'>{pct_txt(100 * df['plan_m3'].sum() / geo)}</td>"
         f"<td colspan='2' style='{pie}'>{pct_txt(100 * df['real_m3'].sum() / geo) if hay else SIN_DATO}</td></tr>"
         "</tfoot></table></div>", unsafe_allow_html=True)
@@ -1275,8 +1286,8 @@ def pagina_movimiento_tierra():
             st.markdown("#### Escarpe y corte por sitio")
             tabla_corte_sitios(df)
             hay, geo = sin_dato < len(df), df["m3"].sum()
-            st.caption("Solo escarpe y corte, sin rellenos. **Plataforma** es acceso y living; bajo 100 % se da por lista y lo que "
-                       "falta queda en el fondo de patio. El total es el % de los m³: "
+            st.caption("Solo escarpe y corte, sin rellenos. **Plataforma** es acceso y living. **Plataforma 100 % y fondo de patio "
+                       f"{PATIO_AL_DIA} % en verde = sitio al 100 % hasta el momento**, no es atraso. En amarillo, lo que falta. El total es el % de los m³: "
                        + (f"{_num(round(df['real_m3'].sum()))} reales y " if hay else "")
                        + f"{_num(round(df['plan_m3'].sum()))} planificados de {_num(geo)} m³.")
     st.caption("Corte real por sitio: lámina \"Avance y Proyección Corte TERR\" al 18 dic 2026, más lo cargado en la app. "
