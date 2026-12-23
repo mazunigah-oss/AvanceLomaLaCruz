@@ -754,13 +754,14 @@ def lunes_de(prog: dict, semana: int) -> date:
     return date.fromisoformat(prog["lunes_semana_1"]) + timedelta(days=7 * (semana - 1))
 
 
-def termino_programado(partida: str) -> str:
-    """Término planificado de una partida, para el pie de su hoja."""
+def termino_programado(partida: str, terminaciones: bool = True) -> str:
+    """Término planificado de una partida, para el pie de su hoja. terminaciones: agrega cuándo termina la última línea."""
     prog = _json("programa_urbanizacion.json")
     t = next(p for p in prog["partidas"] if p["nombre"] == partida)["termino"]
     vie = lambda s: fecha_txt(lunes_de(prog, s) + timedelta(days=4))
     return (f"**Término planificado: viernes {vie(t['semana'])}**, según la fila {t['fila']} de PROGRAMA FLUJO (base), "
-            f"\"{_linea_corta(t['linea'])}\". Toda la partida, con sus terminaciones: viernes {vie(t['partida'])}.")
+            f"\"{_linea_corta(t['linea'])}\"."
+            + (f" Toda la partida, con sus terminaciones: viernes {vie(t['partida'])}." if terminaciones else ""))
 
 
 def _linea_corta(nombre: str) -> str:
@@ -946,8 +947,8 @@ def pagina_programa_semanal():
 # ---------- hoja Movimiento de tierra ----------
 # Va antes de las terrazas. El plano muestra por sitio completo (sin dividir en acceso, living y fondo de patio) el % de
 # escarpe y corte, como mapa de calor; no incluye rellenos. El real parte de la lámina "Avance y Proyección Corte TERR"
-# (data/corte_sitios.csv) y se actualiza con lo que se cargue en la app. Los m³ de toda la partida, rellenos incluidos,
-# salen del programa (data/movimiento_tierra.json, que genera herramientas/movimiento_tierra.py).
+# (data/corte_sitios.csv) y se actualiza con lo que se cargue en la app. Los m³ de la partida, solo escarpe y
+# excavación (Fer, 23 dic 2026), salen del programa (data/movimiento_tierra.json, que genera herramientas/movimiento_tierra.py).
 AMARILLOS = ("#FFF7D1", "#EDB100")       # de 1 % a 99 %
 SIN_DATO = "Sin dato"
 NARANJO_ADICIONAL = "#F2700F"            # m³ adicionales del sitio: se muestran aparte, no suman al avance
@@ -1002,7 +1003,7 @@ def corte_por_sitio(prog: dict, cargados: pd.DataFrame, corte: date) -> pd.DataF
             real = float(ult.at[r.sitio, "porcentaje"])
             real_m3, desde = r.m3 * real / 100, ult.at[r.sitio, "fecha"]
         filas.append({"sitio": r.sitio, "m3": r.m3, "real": real, "real_m3": real_m3, "desde": desde, "plan": plan,
-                      "adicional": r.adicional_m3 if r.fecha <= corte else 0, "excavacion": x["excavacion"], "relleno": x["relleno"]})
+                      "adicional": r.adicional_m3 if r.fecha <= corte else 0, "excavacion": x["excavacion"]})
     return pd.DataFrame(filas).astype({"real": float, "real_m3": float})
 
 
@@ -1057,8 +1058,7 @@ def mapa_movimiento_tierra(df: pd.DataFrame, columna: str, prog: dict, alto: int
                       + (f"<br>Real: {_num(round(r.real_m3))} m³" if partido else f"<br>Real: {pct_txt(r.real, SIN_DATO.lower())}")
                       + ("" if pd.isna(r.real) else f" (al {fecha_txt(r.desde)})")
                       + (f"<br>Adicional: {_num(r.adicional)} m³ a botadero" if columna == "real" and r.adicional else "")
-                      + f"<br>Planificado: {pct_txt(r.plan)}<br>Corte programado: semana del {vie(r.excavacion)}"
-                      + f"<br>Relleno programado: semana del {vie(r.relleno)}")
+                      + f"<br>Planificado: {pct_txt(r.plan)}<br>Corte programado: semana del {vie(r.excavacion)}")
 
     def porcentajes(fig: go.Figure):
         if columna == "plan":            # es el mismo en todos los sitios: va en el título
@@ -1116,8 +1116,8 @@ def simbologia_calor(titulo: str = "% de escarpe y corte", adicionales: bool = T
 
 
 def tabla_comparacion(filas: list[tuple], cabecera: str, totales: list[tuple],
-                      columnas: tuple[str, str] = ("Real", "Planificado")):
-    """Elemento | Real | Planificado, con los totales siempre a la vista al pie. Cada celda es (texto, avance 0 a 1):
+                      columnas: tuple[str, ...] = ("Real", "Planificado")):
+    """Elemento | Real | Planificado (u otras columnas), con los totales siempre a la vista al pie. Cada celda es (texto, avance 0 a 1):
     verde claro si está completa y amarillo claro si va en proceso."""
     borde = "border:0;border-bottom:1px solid #E3E6EA;padding:5px 12px"
     cab = "position:sticky;top:0;background:#1F2328;color:white;border:0;padding:7px 12px"
@@ -1132,12 +1132,12 @@ def tabla_comparacion(filas: list[tuple], cabecera: str, totales: list[tuple],
     st.markdown(
         "<div style='max-height:640px;overflow:auto;border:1px solid #D0D4DA;border-radius:8px'>"
         "<table style='width:100%;border-collapse:separate;border-spacing:0;margin:0;font-size:0.92rem'>"
-        f"<thead><tr><th style='{cab};text-align:left'>{cabecera}</th><th style='{cab};text-align:right'>{columnas[0]}</th>"
-        f"<th style='{cab};text-align:right'>{columnas[1]}</th></tr></thead><tbody>"
-        + "".join(f"<tr><td style='{borde}'>{n}</td>{celda(*r)}{celda(*p)}</tr>" for n, r, p in filas)
+        f"<thead><tr><th style='{cab};text-align:left'>{cabecera}</th>"
+        + "".join(f"<th style='{cab};text-align:right'>{c}</th>" for c in columnas) + "</tr></thead><tbody>"
+        + "".join(f"<tr><td style='{borde}'>{n}</td>{''.join(celda(*c) for c in celdas)}</tr>" for n, *celdas in filas)
         + "</tbody><tfoot style='position:sticky;bottom:0'>"
-        + "".join(f"<tr><td style='{pie}'>{n}</td><td style='{pie};text-align:right'>{r}</td>"
-                  f"<td style='{pie};text-align:right'>{p}</td></tr>" for n, r, p in totales)
+        + "".join(f"<tr><td style='{pie}'>{n}</td>"
+                  + "".join(f"<td style='{pie};text-align:right'>{t}</td>" for t in textos) + "</tr>" for n, *textos in totales)
         + "</tfoot></table></div>", unsafe_allow_html=True)
 
 
@@ -1238,12 +1238,13 @@ def pagina_movimiento_tierra():
     df = corte_por_sitio(prog, cargados, corte)
     sem, ultima = semana_de(prog, corte), prog["semana_real"]
     hay_real = sem <= ultima             # el informe trae m³ reales solo hasta su última semana ingresada
+    lineas = [l for l in prog["lineas"] if l["item"].startswith("3.1.")]      # escarpe y excavación, sin rellenos (Fer, 23 dic 2026)
     m3 = lambda l, c: l["m3"] * sum(l[c][:sem])
-    total = sum(l["m3"] for l in prog["lineas"])
-    real, plan = sum(m3(l, "real") for l in prog["lineas"]), sum(m3(l, "plan") for l in prog["lineas"])
+    total = sum(l["m3"] for l in lineas)
+    real, plan = sum(m3(l, "real") for l in lineas), sum(m3(l, "plan") for l in lineas)
     ver_real = lambda v: v if hay_real else "—"
-    linea = {l["item"]: l for l in prog["lineas"]}
-    exc = linea[EXCAVACION]              # la partida se mide con la excavación; escarpe y rellenos van en la tabla por línea
+    linea = {l["item"]: l for l in lineas}
+    exc = linea[EXCAVACION]              # las métricas de arriba miden la excavación; la suma con el escarpe va en la tabla por línea
     exc_real, exc_plan = 100 * sum(exc["real"][:sem]), 100 * sum(exc["plan"][:sem])
 
     c1, c2, c3, c4 = st.columns(4)
@@ -1253,7 +1254,7 @@ def pagina_movimiento_tierra():
               delta=f"{exc_real - exc_plan:.1f} puntos".replace(".", ",") if hay_real else None)
     c4.metric("% planificado", pct_txt(exc_plan))
     st.caption(f"Totales de **{exc['nombre'].lower()}**, fila 16 del programa: {_num(round(exc['m3']))} m³.")
-    st.caption(termino_programado("Movimiento de tierra en extensión"))
+    st.caption(termino_programado("Movimiento de tierra en extensión", terminaciones=False))
     if not hay_real:
         st.info(f"El programa trae m³ reales hasta la SEM {ultima} (viernes {fecha_txt(viernes_[ultima - 1])}). "
                 "Para esta semana se muestra solo lo planificado.")
@@ -1273,7 +1274,7 @@ def pagina_movimiento_tierra():
         with c:
             st.write("")
             simbologia_calor()
-        st.caption("El color de cada sitio mide solo **escarpe y corte**, no los rellenos. En los sitios bajo 100 % el acceso y el "
+        st.caption("El color de cada sitio mide solo **escarpe y corte**. En los sitios bajo 100 % el acceso y el "
                    "living se dan por listos y el % se asigna al fondo de patio. El planificado es "
                    "el acumulado de la fila 16 del programa, igual para todos los sitios porque el programa no lo trae por sitio."
                    + (f" **Punto naranja**: m³ adicionales a botadero, {_num(extra['adicional'].sum())} m³ en {len(extra)} sitios; "
@@ -1284,13 +1285,15 @@ def pagina_movimiento_tierra():
     else:
         a, b = st.columns(2)
         with a:
-            st.markdown("#### Por línea (m³)")
+            st.markdown("#### Escarpe y excavación (m³)")
+            junto = lambda t: f"<span style='white-space:nowrap;color:#1F2328'>{t}</span>"
+            celda = lambda v, meta: junto(f"{_num(round(v))} m³") + "<br>" + junto(f"<b>{pct_txt(100 * v / meta)}</b>")
             tabla_comparacion(
-                [(l["nombre"], (ver_real(_num(round(m3(l, "real"))) + " m³"), m3(l, "real") / l["m3"] if hay_real else None),
-                  (_num(round(m3(l, "plan"))) + " m³", m3(l, "plan") / l["m3"])) for l in prog["lineas"]], "Línea",
-                [("Total a la fecha (m³)", ver_real(_num(round(real))), _num(round(plan))),
-                 ("% de avance", ver_real(pct_txt(100 * real / total)), pct_txt(100 * plan / total))])
-            st.caption(f"El % se calcula sobre los {_num(round(total))} m³ que suman las {len(prog['lineas'])} líneas cuando la partida esté terminada.")
+                [(l["nombre"], (ver_real(celda(m3(l, "real"), l["m3"])), m3(l, "real") / l["m3"] if hay_real else None),
+                  (celda(m3(l, "plan"), l["m3"]), m3(l, "plan") / l["m3"]), (junto(f"{_num(round(l['m3']))} m³"), None)) for l in lineas], "Línea",
+                [("Suma a la fecha", ver_real(celda(real, total)), celda(plan, total), junto(f"{_num(round(total))} m³"))],
+                ("Real", "Planificado", "Meta"))
+            st.caption("**Meta**: m³ de cada línea al terminar. El % es lo que va de esa meta.")
             if len(extra):
                 st.markdown("#### Adicionales por sitio (m³)")
                 st.markdown(_tabla_html([[f"Sitio {r.sitio}", f"{_num(r.adicional)} m³"] for r in extra.itertuples()]
@@ -1300,7 +1303,7 @@ def pagina_movimiento_tierra():
         with b:
             st.markdown("#### Escarpe y corte por sitio")
             tabla_corte_sitios(df, exc_plan, excavacion_real(df, sum(linea["3.1.1"]["real"][:sem])))
-            st.caption("Solo escarpe y corte, sin rellenos. **Plataforma** es acceso y living. **Plataforma 100 % y fondo de patio "
+            st.caption("**Plataforma** es acceso y living. **Plataforma 100 % y fondo de patio "
                        f"{PATIO_AL_DIA} % en verde = sitio al 100 % hasta el momento**, no es atraso. En amarillo, lo que falta."
                        f"\n\nLo programado es el acumulado de la fila 16 del programa ({pct_txt(exc_plan)}), igual para todos los sitios porque el "
                        "programa no lo trae por sitio. El total real tampoco cuenta el escarpe.")
