@@ -1098,15 +1098,6 @@ def corte_por_sitio(prog: dict, cargados: pd.DataFrame, corte: date) -> pd.DataF
     return pd.DataFrame(filas).astype({"real": float, "real_m3": float})
 
 
-TERRAZA_NOMBRE = {"acceso": "acceso", "living": "living", "fondo_patio": "fondo de patio"}
-
-
-def dividido(r) -> bool:
-    """Sitio con corte real bajo 100 %: su acceso y su living se dan por listos y el % es de su fondo de patio (Fer, 23 dic
-    2026). Los m³ siguen siendo los del sitio completo."""
-    return not pd.isna(r.real) and r.real < 100
-
-
 def punto_rotulo(xs, ys, numero: tuple[float, float]) -> tuple[float, float]:
     """Punto dentro del polígono para escribir su %: lo más adentro posible y sin tocar el número del sitio."""
     lados = list(zip(xs, ys, xs[1:] + xs[:1], ys[1:] + ys[:1]))
@@ -1137,16 +1128,10 @@ def mapa_movimiento_tierra(df: pd.DataFrame, columna: str, prog: dict, alto: int
     def sitios(fig: go.Figure):
         for f in leer_plano():
             r = by[f["sitio"]]
-            partido = columna == "real" and dividido(r)
-            if (f["elemento"] == "sitio") == partido:      # el sitio dividido se pinta por acceso, living y fondo de patio
+            if f["elemento"] != "sitio":
                 continue
-            valor, titulo = getattr(r, columna), f"<b>Sitio {r.sitio}</b>"
-            if partido:
-                valor = r.real if f["elemento"] == "fondo_patio" else 100
-                titulo = f"<b>Sitio {r.sitio} · {TERRAZA_NOMBRE[f['elemento']]}: {pct_txt(valor)}</b>"
-            _poligono(fig, f["x"], f["y"], color_calor(valor), BORDE_SITIO, 0.8,
-                      titulo + f"<br>Escarpe y corte{' del sitio' if partido else ''}: {_num(r.m3)} m³"
-                      + (f"<br>Real: {_num(round(r.real_m3))} m³" if partido else f"<br>Real: {pct_txt(r.real, SIN_DATO.lower())}")
+            _poligono(fig, f["x"], f["y"], color_calor(getattr(r, columna)), BORDE_SITIO, 0.8,
+                      f"<b>Sitio {r.sitio}</b><br>Escarpe y corte: {_num(r.m3)} m³<br>Real: {pct_txt(r.real, SIN_DATO.lower())}"
                       + ("" if pd.isna(r.real) else f" (al {fecha_txt(r.desde)})")
                       + (f"<br>Adicional: {_num(r.adicional)} m³ a botadero" if columna == "real" and r.adicional else "")
                       + f"<br>Planificado: {pct_txt(r.plan)}<br>Corte programado: semana del {vie(r.excavacion)}")
@@ -1156,15 +1141,11 @@ def mapa_movimiento_tierra(df: pd.DataFrame, columna: str, prog: dict, alto: int
             return
         # el 100 % ya lo dice el verde: se escribe solo el % de lo que falta y "s/d" donde no hay dato
         num = [n for n in leer_contexto()["numeros"] if not getattr(by[n["sitio"]], columna) >= 100]
-        numero = {n["sitio"]: (n["x"], n["y"]) for n in num}
-        en_patio = {f["sitio"]: punto_rotulo(f["x"], f["y"], numero[f["sitio"]]) for f in leer_plano()
-                    if f["elemento"] == "fondo_patio" and columna == "real" and dividido(by[f["sitio"]])}
-        puntos = [en_patio.get(n["sitio"], (n["x"], n["y"])) for n in num]
         valor = lambda n: getattr(by[n["sitio"]], columna)
-        fig.add_trace(go.Scatter(x=[p[0] for p in puntos], y=[p[1] for p in puntos], mode="text",
-                                 # fuera del fondo de patio, dos líneas en blanco arriba: queda justo bajo el número del sitio
-                                 text=[("" if n["sitio"] in en_patio else " <br> <br>")
-                                       + ("s/d" if pd.isna(valor(n)) else f"{valor(n):.0f} %") for n in num],
+        forma = {f["sitio"]: f for f in leer_plano() if f["elemento"] == "sitio"}
+        puntos = [punto_rotulo(forma[n["sitio"]]["x"], forma[n["sitio"]]["y"], (n["x"], n["y"])) for n in num]
+        fig.add_trace(go.Scatter(x=[x for x, _ in puntos], y=[y for _, y in puntos], mode="text",
+                                 text=["s/d" if pd.isna(valor(n)) else f"{valor(n):.0f} %" for n in num],
                                  textposition="middle center", textfont=dict(size=10, color="#1F2328"),
                                  hoverinfo="skip", showlegend=False))
 
@@ -1232,9 +1213,6 @@ def tabla_comparacion(filas: list[tuple], cabecera: str, totales: list[tuple],
         + "</tfoot></table></div>", unsafe_allow_html=True)
 
 
-PATIO_AL_DIA = 90                        # % del fondo de patio cuando el sitio está al 100 % hasta el momento (Fer, 23 dic 2026)
-
-
 def excavacion_real(df: pd.DataFrame, avance_escarpe: float) -> float | None:
     """% real de la excavación según los sitios, sin el escarpe, para compararlo con la fila 16 del programa."""
     if df["real"].isna().all():
@@ -1244,9 +1222,7 @@ def excavacion_real(df: pd.DataFrame, avance_escarpe: float) -> float | None:
 
 
 def tabla_corte_sitios(df: pd.DataFrame, total_plan: float, total_real: float | None):
-    """Sitio | Programado | Real (plataforma y fondo de patio) en %, con las columnas de la planilla de Fer (23 dic 2026).
-    Plataforma = acceso y living. Un sitio al 100 % se escribe plataforma 100 % y fondo de patio 90 %: está completo hasta
-    el momento, por eso va en verde. Bajo 100 %, la plataforma se da por lista y el fondo de patio lleva su %."""
+    """Sitio | Programado | Real, un solo % por sitio, sin separar terrazas (Fer, 23 dic 2026)."""
     borde = "border:0;border-bottom:1px solid #E3E6EA;padding:5px 12px;text-align:center"
     cab = "background:#1F2328;color:white;border:0;padding:6px 12px;text-align:center"
     pie = "background:#E9ECF0;color:#1F2328;border:0;padding:7px 12px;font-weight:700;text-align:center"
@@ -1258,20 +1234,16 @@ def tabla_corte_sitios(df: pd.DataFrame, total_plan: float, total_real: float | 
 
     filas = ""
     for r in df.itertuples():
-        completo = r.real >= 100
-        plataforma = r.real if pd.isna(r.real) else 100
-        patio = PATIO_AL_DIA if completo else r.real
         filas += (f"<tr><td style='{borde}'>{r.sitio:02d}</td>{celda(r.plan, r.plan >= 100)}"
-                  f"{celda(plataforma, True)}{celda(patio, completo)}</tr>")
-    subtitulos = "".join(f"<th style='{cab}'>{t}<br>(unid)</th>" for t in ("Sitio", "Plataforma", "Fondo Patio"))
+                  f"{celda(r.real, r.real >= 100)}</tr>")
+    titulos = "".join(f"<th style='{cab}'>{t}</th>" for t in ("SITIO N°", "PROGRAMADO", "REAL"))
     st.markdown(
         "<div style='max-height:640px;overflow:auto;border:1px solid #D0D4DA;border-radius:8px'>"
         "<table style='width:100%;border-collapse:separate;border-spacing:0;margin:0;font-size:0.92rem'>"
         "<thead style='position:sticky;top:0;z-index:1'>"
-        f"<tr><th rowspan='2' style='{cab}'>SITIO N°</th><th style='{cab}'>PROGRAMADO</th><th colspan='2' style='{cab}'>REAL</th></tr>"
-        f"<tr>{subtitulos}</tr></thead><tbody>{filas}</tbody><tfoot style='position:sticky;bottom:0'>"
+        f"<tr>{titulos}</tr></thead><tbody>{filas}</tbody><tfoot style='position:sticky;bottom:0'>"
         f"<tr><td style='{pie}'>Total excavación</td><td style='{pie}'>{pct_txt(total_plan)}</td>"
-        f"<td colspan='2' style='{pie}'>{pct_txt(total_real, SIN_DATO)}</td></tr>"
+        f"<td style='{pie}'>{pct_txt(total_real, SIN_DATO)}</td></tr>"
         "</tfoot></table></div>", unsafe_allow_html=True)
 
 
@@ -1287,7 +1259,6 @@ def editar_movimiento_tierra(df: pd.DataFrame):
             st.error("Clave incorrecta.")
         return
     st.caption("Cambia el % de escarpe y corte de cada sitio (0 a 100, sin contar rellenos) y presiona **Cargar información**. "
-               "Bajo 100 %, el plano da por listos el acceso y el living y asigna ese % al fondo de patio. "
                f"Queda con fecha de corte **viernes {fecha_txt(CORTE_ACTUAL)}**.")
     actual = pd.DataFrame({"Sitio": df["sitio"], "Escarpe y corte (m³)": df["m3"], "Avance (%)": df["real"]})
     editado = st.data_editor(
@@ -1365,8 +1336,8 @@ def pagina_movimiento_tierra():
         with c:
             st.write("")
             simbologia_calor()
-        st.caption("El color de cada sitio mide solo **escarpe y corte**. En los sitios bajo 100 % el acceso y el "
-                   "living se dan por listos y el % se asigna al fondo de patio. El planificado es "
+        st.caption("El color de cada sitio mide solo **escarpe y corte**. "
+                   "El planificado es "
                    "el acumulado de la fila 16 del programa, igual para todos los sitios porque el programa no lo trae por sitio."
                    + (f" **Punto naranja**: m³ adicionales a botadero, {_num(extra['adicional'].sum())} m³ en {len(extra)} sitios; "
                       "no suman al % ni a los totales." if len(extra) else ""))
@@ -1394,9 +1365,7 @@ def pagina_movimiento_tierra():
         with b:
             st.markdown("#### Escarpe y corte por sitio")
             tabla_corte_sitios(df, exc_plan, excavacion_real(df, sum(linea["3.1.1"]["real"][:sem])))
-            st.caption("**Plataforma** es acceso y living. **Plataforma 100 % y fondo de patio "
-                       f"{PATIO_AL_DIA} % en verde = sitio al 100 % hasta el momento**, no es atraso. En amarillo, lo que falta."
-                       f"\n\nLo programado es el acumulado de la fila 16 del programa ({pct_txt(exc_plan)}), igual para todos los sitios porque el "
+            st.caption(f"Lo programado es el acumulado de la fila 16 del programa ({pct_txt(exc_plan)}), igual para todos los sitios porque el "
                        "programa no lo trae por sitio. El total real tampoco cuenta el escarpe.")
     st.caption("Corte real por sitio: lámina \"Avance y Proyección Corte TERR\" al 18 dic 2026, más lo cargado en la app. "
                "Corte planificado: fila 16 de PROGRAMA FLUJO (base). "
