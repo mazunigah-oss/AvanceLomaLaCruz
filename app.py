@@ -1138,6 +1138,31 @@ def tabla_comparacion(filas: list[tuple], cabecera: str, totales: list[tuple],
         + "</tfoot></table></div>", unsafe_allow_html=True)
 
 
+def tabla_corte_sitios(df: pd.DataFrame):
+    """Sitio | Programado | Real (plataforma y fondo de patio) en %, con el formato y los colores de la planilla de Fer
+    (23 dic 2026). Plataforma = acceso y living: bajo 100 % se dan por listos y lo que falta queda en el fondo de patio."""
+    linea = "border:0;border-right:1px solid #1F2328;border-bottom:1px solid #1F2328"
+    cab = f"{linea};background:#CC6600;color:white;text-align:center;font-weight:700;padding:5px 8px;line-height:1.35"
+    celda = lambda texto, fondo: f"<td style='{linea};background:{fondo};color:#1F2328;text-align:center;padding:4px 8px'>{texto}</td>"
+    real = lambda p: celda(pct_txt(p, SIN_DATO), "#D9E1F2")
+    filas = "".join(
+        f"<tr>{celda(f'{r.sitio:02d}', '#CCCC00')}{celda(pct_txt(r.plan), '#92D050' if r.plan >= 100 else '#FFFFFF')}"
+        f"{real(100 if dividido(r) else r.real)}{real(r.real)}</tr>" for r in df.itertuples())
+    geo, hay = df["m3"].sum(), df["real"].notna().any()
+    pie = f"{linea};background:#E9ECF0;color:#1F2328;text-align:center;font-weight:700;padding:6px 8px"
+    subtitulos = "".join(f"<th style='{cab}'>{t}<br>(unid)</th>" for t in ("Sitio", "Plataforma", "Fondo Patio"))
+    st.markdown(
+        "<div style='max-height:640px;overflow:auto;border:1px solid #1F2328'>"
+        "<table style='width:100%;border-collapse:separate;border-spacing:0;margin:0;font-size:0.95rem'>"
+        "<thead style='position:sticky;top:0;z-index:1'>"
+        f"<tr><th rowspan='2' style='{cab}'>SITIO N°</th><th style='{cab}'>PROGRAMADO</th><th colspan='2' style='{cab}'>REAL</th></tr>"
+        f"<tr>{subtitulos}</tr>"
+        f"</thead><tbody>{filas}</tbody><tfoot style='position:sticky;bottom:0'>"
+        f"<tr><td style='{pie}'>Total</td><td style='{pie}'>{pct_txt(100 * df['plan_m3'].sum() / geo)}</td>"
+        f"<td colspan='2' style='{pie}'>{pct_txt(100 * df['real_m3'].sum() / geo) if hay else SIN_DATO}</td></tr>"
+        "</tfoot></table></div>", unsafe_allow_html=True)
+
+
 def editar_movimiento_tierra(df: pd.DataFrame):
     st.subheader("Actualizar Movimiento de tierra")
     clave = st.secrets.get("clave_edicion", "") if storage.modo_sheets() else ""
@@ -1247,17 +1272,13 @@ def pagina_movimiento_tierra():
                                         ["Sitio", "A botadero"]), unsafe_allow_html=True)
                 st.caption("Van aparte: no suman al % de avance ni a los totales de corte.")
         with b:
-            st.markdown("#### Escarpe y corte por sitio (m³)")
-            m3_sitio = lambda v, p: SIN_DATO if pd.isna(v) else f"{_num(round(v))} m³ · {pct_txt(p)}"
+            st.markdown("#### Escarpe y corte por sitio")
+            tabla_corte_sitios(df)
             hay, geo = sin_dato < len(df), df["m3"].sum()
-            tabla_comparacion(
-                [(f"Sitio {r.sitio}" + (f"<br><span style='font-size:0.82rem;color:#6B727A'>Acceso y living listos · fondo de patio "
-                                         f"{pct_txt(r.real)}</span>" if dividido(r) else ""), (m3_sitio(r.real_m3, r.real), r.real / 100), (m3_sitio(r.plan_m3, r.plan), r.plan / 100))
-                 for r in df.itertuples()], "Sitio",
-                [(f"Total (m³) de {_num(geo)}", _num(round(df["real_m3"].sum())) if hay else "—", _num(round(df["plan_m3"].sum()))),
-                 ("% de avance", pct_txt(100 * df["real_m3"].sum() / geo) if hay else "—", pct_txt(100 * df["plan_m3"].sum() / geo))])
-            st.caption("Solo escarpe y corte, en m³ geométricos (sin esponjamiento); no incluye rellenos. Los m³ y el % son del sitio "
-                       "completo; en los sitios bajo 100 % lo que falta se asigna al fondo de patio.")
+            st.caption("Solo escarpe y corte, sin rellenos. **Plataforma** es acceso y living; bajo 100 % se da por lista y lo que "
+                       "falta queda en el fondo de patio. El total es el % de los m³: "
+                       + (f"{_num(round(df['real_m3'].sum()))} reales y " if hay else "")
+                       + f"{_num(round(df['plan_m3'].sum()))} planificados de {_num(geo)} m³.")
     st.caption("Corte real por sitio: lámina \"Avance y Proyección Corte TERR\" al 18 dic 2026, más lo cargado en la app. "
                "Corte planificado: 100 % al cierre de la semana en que el programa excava el sitio. "
                f"m³ de la partida: {prog['programa']}, sin las líneas PROFORMA.")
