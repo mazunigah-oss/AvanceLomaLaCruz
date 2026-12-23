@@ -1234,24 +1234,19 @@ def corte_por_tramo(cargados: pd.DataFrame, corte: date) -> pd.DataFrame:
     return pd.DataFrame(filas).astype({"real": float, "real_m3": float})
 
 
-def mapa_pavimento(df: pd.DataFrame, columna: str, prog: dict, sem: int, alto: int = 520) -> go.Figure:
-    """columna: "real" (corte ejecutado) o "plan" (pavimentación según el programa)."""
+def mapa_pavimento(df: pd.DataFrame, columna: str, prog: dict, alto: int = 520) -> go.Figure:
+    """columna: "real" o "plan", ambas en % de corte."""
     by = {r.tramo: r for r in df.itertuples()}
     tramos = _json("pavimento.json")["tramos"]
-
-    def color(r) -> str:
-        if columna == "real":
-            return color_calor(r.real)
-        return COLOR[estado_programado(r.semanas, sem)] if r.semanas else BLANCO_SIN_DATO
 
     def calles(fig: go.Figure):
         for t in tramos:
             r = by[t["id"]]
             texto = (f"<b>{r.nombre}</b><br>Corte: {_num(r.m3)} m³<br>Corte real: {pct_txt(r.real, SIN_DATO.lower())}"
                      + ("" if pd.isna(r.real) else f" (al {fecha_txt(r.desde)})")
-                     + f"<br>Pavimentación planificada: {semanas_pav_txt(r.semanas, prog)}")
+                     + f"<br>Corte planificado: {pct_txt(r.plan)}<br>Pavimentación planificada: {semanas_pav_txt(r.semanas, prog)}")
             for p in t["poligonos"]:
-                _poligono(fig, [q[0] for q in p], [q[1] for q in p], color(r), BORDE_SITIO, 0.8, texto)
+                _poligono(fig, [q[0] for q in p], [q[1] for q in p], color_calor(getattr(r, columna)), BORDE_SITIO, 0.8, texto)
 
     def textos(fig: go.Figure):
         filas = []
@@ -1323,12 +1318,13 @@ def pagina_pavimento():
         format_func=lambda d: f"Viernes {fecha_txt(d)} · SEM {viernes_.index(d) + 1}"
                               + (" · corte de esta semana" if d == CORTE_ACTUAL else ""))
     sem = viernes_.index(corte) + 1
+    pct_plan = 100 * sum(prog["plan"][:sem])
     df = corte_por_tramo(cargados, corte)
+    df["plan"] = round(pct_plan, 1)      # el programa trae solo el total del corte: se aplica parejo a todos los tramos
     total, hay = prog["m3"], bool(df["real"].notna().any())
     # Antes de la lámina solo existe el total semanal del programa. Los tramos de la lámina suman más m³ que su
     # presupuesto, así que el total no llega a 100 % mientras quede algún tramo con corte pendiente.
     pct_real = (min(100 * df["real_m3"].sum() / total, 99.9) if (df["real"] < 100).any() else 100.0) if hay else 100 * sum(prog["real"][:sem])
-    pct_plan = 100 * sum(prog["plan"][:sem])
     estado = "En proceso" if pct_real > 0 else "No iniciado"      # con el corte al 100 % todavía falta pavimentar
 
     c0, c1, c2, c3 = st.columns(4)
@@ -1346,26 +1342,26 @@ def pagina_pavimento():
         a, b, c = st.columns([5, 5, 2])
         with a:
             st.markdown(f"#### Corte real al viernes {fecha_txt(corte)}")
-            st.plotly_chart(mapa_pavimento(df, "real", prog, sem), width="stretch", key="m_pav_real")
+            st.plotly_chart(mapa_pavimento(df, "real", prog), width="stretch", key="m_pav_real")
         with b:
-            st.markdown("#### Pavimentación planificada")
-            st.plotly_chart(mapa_pavimento(df, "plan", prog, sem), width="stretch", key="m_pav_plan")
+            st.markdown(f"#### Corte planificado: {pct_txt(pct_plan)}")
+            st.plotly_chart(mapa_pavimento(df, "plan", prog), width="stretch", key="m_pav_plan")
         with c:
             st.write("")
-            simbologia_calor("Real: % de corte", adicionales=False)
-            st.caption("**Planificado**: gris por iniciar, amarillo en proceso, verde listo y blanco sin semana en el programa.")
+            simbologia_calor("% de corte", adicionales=False)
+        st.caption("El programa trae solo el total del corte, no por tramo: en el plano planificado todos los tramos llevan ese "
+                   "mismo %. Al pasar el mouse sale cuándo toca pavimentar cada uno.")
         if not hay:
             st.caption(f"El % de corte por tramo existe desde el {fecha_txt(leer_corte_pavimento()['fecha'].min())}. "
                        "Antes de esa fecha se muestra solo el total.")
     else:
         m3 = lambda r: SIN_DATO if pd.isna(r.real) else f"{_num(min(round(r.real_m3), r.m3))} de {_num(r.m3)} m³ · {pct_txt(r.real)}"
         suma = df["m3"].sum()
-        tabla_comparacion([(r.nombre, (m3(r), r.real / 100), (semanas_pav_txt(r.semanas, prog),
-                                                             {"Listo": 1, "En proceso": 0.5}.get(estado_programado(r.semanas, sem)) if r.semanas else None))
+        tabla_comparacion([(r.nombre, (m3(r), r.real / 100), (f"{_num(round(r.m3 * r.plan / 100))} m³ · {pct_txt(r.plan)}", r.plan / 100))
                            for r in df.itertuples()], "Tramo",
                           [(f"Corte (m³) de {_num(total)}", _num(round(total * pct_real / 100)), _num(round(total * pct_plan / 100))),
                            ("% de avance del corte", pct_txt(pct_real), pct_txt(pct_plan))],
-                          ("Corte real", "Pavimentación planificada"))
+                          ("Corte real", "Corte planificado"))
         st.caption(f"m³ geométricos (sin esponjamiento). Los tramos suman {_num(suma)} m³ y el presupuesto de la lámina es "
                    f"{_num(total)} m³; el % total se calcula sobre el presupuesto, como en la lámina.")
     st.caption("Corte real: lámina \"Avance y Proyección Corte PAV\", tomada al 18 dic 2026, más lo cargado en la app. Su fila "
