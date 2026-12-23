@@ -982,15 +982,17 @@ def leer_corte_sitios() -> pd.DataFrame:
     return df
 
 
+EXCAVACION = "3.1.2"                     # fila 16 del programa: da el % de la partida (Fer, 23 dic 2026)
 ESPONJAMIENTO = 1.4                      # en la lámina, "ESC + CORTE c/esp" = (escarpe + corte) x 1,4
 
 
 def corte_por_sitio(prog: dict, cargados: pd.DataFrame, corte: date) -> pd.DataFrame:
-    """Escarpe y corte de cada sitio, en % y en m³ geométricos. Planificado: 100 % al cierre de la semana en que el
-    programa excava el sitio. Real: el último dato a la fecha, sea de la lámina o cargado en la app."""
+    """Escarpe y corte de cada sitio, en % y en m³ geométricos. Planificado: el acumulado de la fila 16 del programa,
+    parejo en todos los sitios, para que calce con el total (Fer, 23 dic 2026). Real: el último dato a la fecha, sea de la lámina o cargado en la app."""
     sem = semana_de(prog, corte)
     ult = cargados[cargados["fecha"] <= corte].sort_values(["fecha", "registrado"]).groupby("sitio").tail(1).set_index("sitio")
     semanas = {x["sitio"]: x for x in prog["sitios"]}
+    plan = round(100 * sum(next(l for l in prog["lineas"] if l["item"] == EXCAVACION)["plan"][:sem]), 2)
     filas = []
     for r in leer_corte_sitios().itertuples():
         x, real, real_m3, desde = semanas[r.sitio], None, None, None
@@ -999,7 +1001,6 @@ def corte_por_sitio(prog: dict, cargados: pd.DataFrame, corte: date) -> pd.DataF
         if r.sitio in ult.index and ult.at[r.sitio, "fecha"] >= r.fecha:
             real = float(ult.at[r.sitio, "porcentaje"])
             real_m3, desde = r.m3 * real / 100, ult.at[r.sitio, "fecha"]
-        plan = 100.0 if sem >= x["excavacion"] else 0.0
         filas.append({"sitio": r.sitio, "m3": r.m3, "real": real, "real_m3": real_m3, "desde": desde, "plan": plan,
                       "adicional": r.adicional_m3 if r.fecha <= corte else 0, "excavacion": x["excavacion"], "relleno": x["relleno"]})
     return pd.DataFrame(filas).astype({"real": float, "real_m3": float})
@@ -1060,6 +1061,8 @@ def mapa_movimiento_tierra(df: pd.DataFrame, columna: str, prog: dict, alto: int
                       + f"<br>Relleno programado: semana del {vie(r.relleno)}")
 
     def porcentajes(fig: go.Figure):
+        if columna == "plan":            # es el mismo en todos los sitios: va en el título
+            return
         # el 100 % ya lo dice el verde: se escribe solo el % de lo que falta y "s/d" donde no hay dato
         num = [n for n in leer_contexto()["numeros"] if not getattr(by[n["sitio"]], columna) >= 100]
         numero = {n["sitio"]: (n["x"], n["y"]) for n in num}
@@ -1138,7 +1141,6 @@ def tabla_comparacion(filas: list[tuple], cabecera: str, totales: list[tuple],
         + "</tfoot></table></div>", unsafe_allow_html=True)
 
 
-EXCAVACION = "3.1.2"                     # fila 16 del programa: da el % de la partida, no las marcas por sitio (Fer, 23 dic 2026)
 PATIO_AL_DIA = 90                        # % del fondo de patio cuando el sitio está al 100 % hasta el momento (Fer, 23 dic 2026)
 
 
@@ -1266,15 +1268,14 @@ def pagina_movimiento_tierra():
             st.markdown(f"#### Corte real al viernes {fecha_txt(corte)}")
             st.plotly_chart(mapa_movimiento_tierra(df, "real", prog), width="stretch", key="m_mt_real")
         with b:
-            st.markdown("#### Corte planificado")
+            st.markdown(f"#### Corte planificado: {pct_txt(exc_plan)}")
             st.plotly_chart(mapa_movimiento_tierra(df, "plan", prog), width="stretch", key="m_mt_plan")
         with c:
             st.write("")
             simbologia_calor()
         st.caption("El color de cada sitio mide solo **escarpe y corte**, no los rellenos. En los sitios bajo 100 % el acceso y el "
-                   "living se dan por listos y el % se asigna al fondo de patio. El planificado por "
-                   "sitio sale de las marcas del programa, que ponen los 48 sitios en 100 % antes de que la excavación termine: el avance "
-                   f"planificado a esta fecha es el de la fila 16, **{pct_txt(exc_plan)}**."
+                   "living se dan por listos y el % se asigna al fondo de patio. El planificado es "
+                   "el acumulado de la fila 16 del programa, igual para todos los sitios porque el programa no lo trae por sitio."
                    + (f" **Punto naranja**: m³ adicionales a botadero, {_num(extra['adicional'].sum())} m³ en {len(extra)} sitios; "
                       "no suman al % ni a los totales." if len(extra) else ""))
         if sin_dato:
@@ -1287,8 +1288,9 @@ def pagina_movimiento_tierra():
             tabla_comparacion(
                 [(l["nombre"], (ver_real(_num(round(m3(l, "real"))) + " m³"), m3(l, "real") / l["m3"] if hay_real else None),
                   (_num(round(m3(l, "plan"))) + " m³", m3(l, "plan") / l["m3"])) for l in prog["lineas"]], "Línea",
-                [(f"Total de las líneas (m³) de {_num(round(total))}", ver_real(_num(round(real))), _num(round(plan))),
+                [("Total a la fecha (m³)", ver_real(_num(round(real))), _num(round(plan))),
                  ("% de avance", ver_real(pct_txt(100 * real / total)), pct_txt(100 * plan / total))])
+            st.caption(f"El % se calcula sobre los {_num(round(total))} m³ que suman las {len(prog['lineas'])} líneas cuando la partida esté terminada.")
             if len(extra):
                 st.markdown("#### Adicionales por sitio (m³)")
                 st.markdown(_tabla_html([[f"Sitio {r.sitio}", f"{_num(r.adicional)} m³"] for r in extra.itertuples()]
@@ -1300,11 +1302,10 @@ def pagina_movimiento_tierra():
             tabla_corte_sitios(df, exc_plan, excavacion_real(df, sum(linea["3.1.1"]["real"][:sem])))
             st.caption("Solo escarpe y corte, sin rellenos. **Plataforma** es acceso y living. **Plataforma 100 % y fondo de patio "
                        f"{PATIO_AL_DIA} % en verde = sitio al 100 % hasta el momento**, no es atraso. En amarillo, lo que falta."
-                       f"\n\nEl total programado ({pct_txt(exc_plan)}) es el acumulado de la fila 16. Puede ser menor que el de los sitios porque "
-                       "el programa marca la semana de cada sitio, pero no reparte por sitio la excavación que queda. El total real "
-                       "tampoco cuenta el escarpe.")
+                       f"\n\nLo programado es el acumulado de la fila 16 del programa ({pct_txt(exc_plan)}), igual para todos los sitios porque el "
+                       "programa no lo trae por sitio. El total real tampoco cuenta el escarpe.")
     st.caption("Corte real por sitio: lámina \"Avance y Proyección Corte TERR\" al 18 dic 2026, más lo cargado en la app. "
-               "Corte planificado: 100 % al cierre de la semana en que el programa excava el sitio. "
+               "Corte planificado: fila 16 de PROGRAMA FLUJO (base). "
                f"m³ de la partida: {prog['programa']}, sin las líneas PROFORMA.")
 
 
