@@ -9,13 +9,14 @@
                       cambió), se dibuja sobre el deslinde común con el corte casa/patio de DashboardMuros.
 Coordenadas = DXF / 10 (las mismas que usaba la página).
 Uso: python herramientas/plano_unico.py <LLC_Plano_dashboard_simple.dxf> <muros de referencia .json>
+El sitio 25 no usa las terrazas del DXF (Fer: están mal dibujadas) sino las que definió el 8 dic 2026; ver TERRAZAS_25.
 (la referencia es el data/muros.json que generaba herramientas/muros_desde_github.py)"""
 import json, sys
 from collections import defaultdict
 from pathlib import Path
 import ezdxf, numpy as np
 from shapely.geometry import LineString, MultiLineString, Point, Polygon
-from shapely.ops import linemerge, nearest_points, substring, unary_union
+from shapely.ops import linemerge, nearest_points, split, substring, unary_union
 from shapely.validation import make_valid
 
 PLANO, MUROS_REF = sys.argv[1:3]
@@ -27,6 +28,16 @@ m = ezdxf.readfile(PLANO).modelspace()
 tipo_ant = {f["properties"]["sitio"]: f["properties"]["tipo"]
             for f in json.loads((DATA / "plano.json").read_text())["features"] if f["properties"]["elemento"] == "sitio"}
 NOM = {"ACCESO": "acceso", "LIVING": "living", "PATIO": "fondo_patio"}
+# Sitio 25: acceso en la punta oeste junto a la calle curva, living en la franja sur y fondo de patio al norte.
+# Cortes (coordenadas de la página, alargados fuera del sitio): el que separa el acceso y el que separa living y patio.
+TERRAZAS_25 = {"acceso": [(68587.0, 17786.0), (68640.0, 17171.0)], "living": [(67900.0, 17490.4), (69800.0, 17671.8)]}
+
+def terrazas_25(sitio):
+    """parte el sitio con los dos cortes: acceso = lado oeste del primero; del resto, living = lado sur del segundo"""
+    oeste, este = sorted(split(sitio, LineString(TERRAZAS_25["acceso"])).geoms, key=lambda g: g.centroid.x)
+    sur, norte = sorted(split(este, LineString(TERRAZAS_25["living"])).geoms, key=lambda g: g.centroid.y)
+    return {"acceso": oeste, "living": sur, "fondo_patio": norte}
+
 feats, casas, contexto, edificios, numeros = [], [], [], [], []
 sit, ter = {}, defaultdict(dict)
 for e in m:
@@ -53,6 +64,10 @@ for e in m:
         contexto.append(r1(P))
     elif L.startswith("ED"):
         edificios.append({"nombre": L, "puntos": r1(P)})
+for el, g in terrazas_25(sit[25]).items():
+    ter[25][el] = g
+    f = next(f for f in feats if f["properties"]["sitio"] == 25 and f["properties"]["elemento"] == el)
+    f["geometry"]["coordinates"] = [r1(g.exterior.coords)]
 feats.sort(key=lambda f: (f["properties"]["sitio"], f["properties"]["elemento"]))
 casas.sort(key=lambda c: c["sitio"])
 (DATA / "plano.json").write_text(json.dumps({"type": "FeatureCollection", "features": feats}, separators=(",", ":")))

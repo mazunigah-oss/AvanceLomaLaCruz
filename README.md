@@ -6,7 +6,7 @@ y permite actualizar el estado desde una tabla por sitio. Los datos se guardan e
 ## Archivos
 - `app.py`: la app.
 - `storage.py`: lectura y guardado (Google Sheets; sin credenciales, modo prueba).
-- Plano único para los tres frentes (`LLC_Plano_dashboard_simple.dxf` de Fer): `data/plano.json` (sitios y terrazas), `data/casas.json` (planta de cada casa), `data/contexto.json` (calles, edificios ED-1/ED-2 y números de sitio) y `data/muros.json` (muros). Terrazas, muros y fundaciones se ven sobre el mismo dibujo; cada vista pinta solo su capa. Se regeneran con `python herramientas/plano_unico.py <LLC_Plano_dashboard_simple.dxf> herramientas/muros_referencia_dashboardmuros.json` (necesita ezdxf, shapely y numpy).
+- Plano único para los tres frentes (`LLC_Plano_dashboard_simple.dxf` de Fer): `data/plano.json` (sitios y terrazas; las del sitio 25 no salen del DXF sino de los cortes `TERRAZAS_25` de `plano_unico.py`), `data/casas.json` (planta de cada casa), `data/contexto.json` (calles, edificios ED-1/ED-2 y números de sitio) y `data/muros.json` (muros). Terrazas, muros y fundaciones se ven sobre el mismo dibujo; cada vista pinta solo su capa. Se regeneran con `python herramientas/plano_unico.py <LLC_Plano_dashboard_simple.dxf> herramientas/muros_referencia_dashboardmuros.json` (necesita ezdxf, shapely y numpy).
 - `data/gantt.csv`: carta Gantt de terrazas (de GANTT.xlsx: inicio = semana de "Entrega de plataformas por urbanizadora", fin = semana de "Relleno compactado" (fila 23)). Acceso y living de cada sitio comparten fechas; fondo de patio aún sin fechas.
 - `data/gantt_plantilla.csv`: plantilla vacía de la Gantt (una fila por sitio y terraza).
 
