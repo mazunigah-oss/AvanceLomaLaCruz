@@ -4,6 +4,7 @@
 
 - lineas: las líneas en m³ del capítulo 3, con su % por semana planificado (hoja "PROGRAMA FLUJO (base)") y real
   (hoja "AVANCE (INGRESO)"). Los totales por semana son los mismos del informe semanal "REPROG LLC".
+  Las líneas que dicen PROFORMA no se consideran, ni en lo planificado ni en lo real (Fer, 23 dic 2026).
 - sitios: semana en que el programa excava y semana en que rellena cada sitio (el programa los llama "Terraza N").
 - semana_real: última semana con avance real ingresado.
 Necesita openpyxl.
@@ -36,6 +37,8 @@ def leer(ws) -> tuple[dict, dict]:
         if not isinstance(texto, str):
             continue
         texto = " ".join(texto.split())
+        if "PROFORMA" in texto.upper():
+            continue
         if cod.startswith(CAPITULO + ".") and ws.cell(r, 5).value == "m3":
             lineas[cod] = {"nombre": texto, "m3": round(ws.cell(r, 6).value, 2),
                            "pct": [round(v, 6) if isinstance(v, (int, float)) else 0 for v in semanas(ws, r)]}

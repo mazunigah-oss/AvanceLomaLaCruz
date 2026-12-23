@@ -53,6 +53,12 @@
     0.0,
     0.06
    ],
+   "termino": {
+    "linea": "Relleno y Nivela + Oficinas CCP (2) + Bodega + Co Escombro",
+    "fila": 10,
+    "semana": 44,
+    "partida": 44
+   },
    "linea": null,
    "items": []
   },
@@ -106,59 +112,71 @@
     0.0,
     0.0
    ],
+   "termino": {
+    "linea": "Pantalla acústica MAQ + Bod Mat Peligro",
+    "fila": 12,
+    "semana": 27,
+    "partida": 27
+   },
    "linea": null,
    "items": []
   },
   {
    "item": "3.1",
    "nombre": "Movimiento de tierra en extensión",
-   "monto_uf": 14135.72,
+   "monto_uf": 9045.15,
    "pct": [
     0.0,
-    0.027191,
-    0.041774,
-    0.007479,
-    0.065598,
-    0.076103,
-    0.048293,
-    0.031002,
-    0.053411,
-    0.051746,
-    0.01343,
-    0.049237,
-    0.012458,
-    0.048596,
-    0.013555,
-    0.005673,
-    0.020256,
-    0.038586,
-    0.032902,
-    0.016352,
-    0.032705,
-    0.016438,
-    0.024849,
-    0.014111,
-    0.022138,
-    0.034291,
-    0.036235,
-    0.018909,
-    0.018909,
-    0.018909,
-    0.008755,
-    0.008755,
-    0.008755,
-    0.013723,
-    0.013723,
-    0.007879,
-    0.007004,
-    0.007004,
-    0.007004,
-    0.007004,
-    0.007004,
-    0.007004,
-    0.005253,
+    0.042494,
+    0.065284,
+    0.011688,
+    0.102516,
+    0.102516,
+    0.026218,
+    0.04845,
+    0.053371,
+    0.056241,
+    0.020989,
+    0.033166,
+    0.01947,
+    0.032164,
+    0.015711,
+    0.008866,
+    0.031656,
+    0.060302,
+    0.017214,
+    0.011873,
+    0.045639,
+    0.003798,
+    0.027888,
+    0.011108,
+    0.020916,
+    0.039908,
+    0.042947,
+    0.015869,
+    0.015869,
+    0.015869,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
     0.0
    ],
+   "termino": {
+    "linea": "Excavación en terreno natural",
+    "fila": 16,
+    "semana": 27,
+    "partida": 30
+   },
    "linea": null,
    "items": [
     {
@@ -167,8 +185,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      3,
-      6
+      3
      ]
     },
     {
@@ -177,8 +194,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      3,
-      6
+      3
      ]
     },
     {
@@ -187,8 +203,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      3,
-      6
+      3
      ]
     },
     {
@@ -197,8 +212,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      4,
-      7
+      4
      ]
     },
     {
@@ -207,8 +221,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      4,
-      7
+      4
      ]
     },
     {
@@ -217,8 +230,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      4,
-      7
+      4
      ]
     },
     {
@@ -227,8 +239,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      4,
-      7
+      4
      ]
     },
     {
@@ -237,8 +248,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      4,
-      7
+      4
      ]
     },
     {
@@ -247,8 +257,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      5,
-      8
+      5
      ]
     },
     {
@@ -257,8 +266,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      5,
-      8
+      5
      ]
     },
     {
@@ -267,8 +275,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      5,
-      8
+      5
      ]
     },
     {
@@ -277,8 +284,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      6,
-      9
+      6
      ]
     },
     {
@@ -287,8 +293,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      6,
-      9
+      6
      ]
     },
     {
@@ -297,8 +302,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      6,
-      9
+      6
      ]
     },
     {
@@ -307,8 +311,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      7,
-      10
+      7
      ]
     },
     {
@@ -317,8 +320,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      7,
-      10
+      7
      ]
     },
     {
@@ -327,8 +329,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      7,
-      10
+      7
      ]
     },
     {
@@ -337,8 +338,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      8,
-      11
+      8
      ]
     },
     {
@@ -347,8 +347,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      8,
-      11
+      8
      ]
     },
     {
@@ -357,8 +356,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      8,
-      11
+      8
      ]
     },
     {
@@ -367,8 +365,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      8,
-      11
+      8
      ]
     },
     {
@@ -377,8 +374,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      9,
-      12
+      9
      ]
     },
     {
@@ -387,8 +383,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      9,
-      12
+      9
      ]
     },
     {
@@ -397,8 +392,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      9,
-      12
+      9
      ]
     },
     {
@@ -407,8 +401,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      10,
-      13
+      10
      ]
     },
     {
@@ -417,8 +410,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      10,
-      13
+      10
      ]
     },
     {
@@ -427,8 +419,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      10,
-      13
+      10
      ]
     },
     {
@@ -437,8 +428,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      10,
-      14
+      10
      ]
     },
     {
@@ -447,8 +437,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      11,
-      14
+      11
      ]
     },
     {
@@ -457,8 +446,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      11,
-      14
+      11
      ]
     },
     {
@@ -467,8 +455,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      11,
-      15
+      11
      ]
     },
     {
@@ -477,8 +464,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      11,
-      15
+      11
      ]
     },
     {
@@ -487,8 +473,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      11,
-      15
+      11
      ]
     },
     {
@@ -497,8 +482,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      12,
-      16
+      12
      ]
     },
     {
@@ -507,8 +491,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      12,
-      16
+      12
      ]
     },
     {
@@ -517,8 +500,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      12,
-      16
+      12
      ]
     },
     {
@@ -527,8 +509,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      12,
-      17
+      12
      ]
     },
     {
@@ -537,8 +518,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      13,
-      17
+      13
      ]
     },
     {
@@ -547,8 +527,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      13,
-      17
+      13
      ]
     },
     {
@@ -557,8 +536,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      13,
-      18
+      13
      ]
     },
     {
@@ -567,8 +545,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      13,
-      18
+      13
      ]
     },
     {
@@ -577,8 +554,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      14,
-      18
+      14
      ]
     },
     {
@@ -587,8 +563,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      14,
-      19
+      14
      ]
     },
     {
@@ -597,8 +572,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      14,
-      19
+      14
      ]
     },
     {
@@ -607,8 +581,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      14,
-      19
+      14
      ]
     },
     {
@@ -617,8 +590,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      15,
-      20
+      15
      ]
     },
     {
@@ -627,8 +599,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      15,
-      21
+      15
      ]
     },
     {
@@ -637,8 +608,7 @@
      "cantidad": 1,
      "plano": [],
      "semanas": [
-      15,
-      21
+      15
      ]
     }
    ]
@@ -693,6 +663,12 @@
     0.009327,
     0.003109
    ],
+   "termino": {
+    "linea": "Colector PVC-U SN8 ø 200 mm + UD PVC SN8 ø 110 mm + Tee + Machon + Pruebas + Inpeccion + dado refuerzo",
+    "fila": 124,
+    "semana": 31,
+    "partida": 44
+   },
    "linea": {
     "nombre": "Colector PVC-U SN8 ø 200 mm",
     "cantidad": 1191.5,
@@ -1434,6 +1410,12 @@
     0.008159,
     0.001632
    ],
+   "termino": {
+    "linea": "HDPE estructurante, Ø = 150 mm, 200mm, 300mm, 375mm, 450mm, 600mm (1001,60ml) +Prueba",
+    "fila": 174,
+    "semana": 32,
+    "partida": 44
+   },
    "linea": {
     "nombre": "HDPE estructurante",
     "cantidad": 548.1,
@@ -1768,6 +1750,276 @@
      "plano": [],
      "semanas": [
       30
+     ]
+    },
+    {
+     "nombre": "Sumidero doble S3 → C.I. 1",
+     "unidad": "sumidero",
+     "cantidad": 1,
+     "plano": [
+      "SUM 1a"
+     ],
+     "semanas": [
+      30,
+      31,
+      32,
+      33,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Sumidero doble S3 → C.I. 1",
+     "unidad": "sumidero",
+     "cantidad": 1,
+     "plano": [
+      "SUM 1b"
+     ],
+     "semanas": [
+      30,
+      31,
+      32,
+      33,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Sumidero doble S3 → C.I. 4",
+     "unidad": "sumidero",
+     "cantidad": 1,
+     "plano": [
+      "SUM 4"
+     ],
+     "semanas": [
+      30,
+      31,
+      32,
+      33,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Sumidero doble S3 → C.I. 5",
+     "unidad": "sumidero",
+     "cantidad": 1,
+     "plano": [
+      "SUM 5"
+     ],
+     "semanas": [
+      30,
+      31,
+      32,
+      33,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Sumidero doble S3 → C.I. 7",
+     "unidad": "sumidero",
+     "cantidad": 1,
+     "plano": [
+      "SUM 7"
+     ],
+     "semanas": [
+      30,
+      31,
+      32,
+      33,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Sumidero doble S3 → C.I. 9",
+     "unidad": "sumidero",
+     "cantidad": 1,
+     "plano": [
+      "SUM 9"
+     ],
+     "semanas": [
+      30,
+      31,
+      32,
+      33,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Sumidero doble S3 → C.I. 11",
+     "unidad": "sumidero",
+     "cantidad": 1,
+     "plano": [
+      "SUM 11"
+     ],
+     "semanas": [
+      30,
+      31,
+      32,
+      33,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Sumidero doble S3 → C.I. 12",
+     "unidad": "sumidero",
+     "cantidad": 1,
+     "plano": [
+      "SUM 12"
+     ],
+     "semanas": [
+      30,
+      31,
+      32,
+      33,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Sumidero doble S3 → C.I. 13",
+     "unidad": "sumidero",
+     "cantidad": 1,
+     "plano": [
+      "SUM 13"
+     ],
+     "semanas": [
+      30,
+      31,
+      32,
+      33,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Sumidero doble S3 → C.I. 14",
+     "unidad": "sumidero",
+     "cantidad": 1,
+     "plano": [
+      "SUM 14a"
+     ],
+     "semanas": [
+      30,
+      31,
+      32,
+      33,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Sumidero doble S3 → C.I. 14",
+     "unidad": "sumidero",
+     "cantidad": 1,
+     "plano": [
+      "SUM 14b"
+     ],
+     "semanas": [
+      30,
+      31,
+      32,
+      33,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Sumidero doble S3 → C.I. 16",
+     "unidad": "sumidero",
+     "cantidad": 1,
+     "plano": [
+      "SUM 16"
+     ],
+     "semanas": [
+      30,
+      31,
+      32,
+      33,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Sumidero doble S3 → C.I. 17",
+     "unidad": "sumidero",
+     "cantidad": 1,
+     "plano": [
+      "SUM 17"
+     ],
+     "semanas": [
+      30,
+      31,
+      32,
+      33,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Sumidero doble S3 → C.I. 19",
+     "unidad": "sumidero",
+     "cantidad": 1,
+     "plano": [
+      "SUM 19"
+     ],
+     "semanas": [
+      30,
+      31,
+      32,
+      33,
+      39,
+      40,
+      41,
+      42
+     ]
+    },
+    {
+     "nombre": "Sumidero doble S3 → C.I. 24",
+     "unidad": "sumidero",
+     "cantidad": 1,
+     "plano": [
+      "SUM 24"
+     ],
+     "semanas": [
+      30,
+      31,
+      32,
+      33,
+      39,
+      40,
+      41,
+      42
      ]
     },
     {
@@ -2173,6 +2425,12 @@
     0.0,
     0.0
    ],
+   "termino": {
+    "linea": "Tubería HDPE PN10 PE100 Ø= 75 mm y Ø= 100 mm + Pruebas + Desinfeccion + Inspeccion",
+    "fila": 220,
+    "semana": 35,
+    "partida": 39
+   },
    "linea": {
     "nombre": "Tubería HDPE PN10 PE100 Ø= 75 mm y Ø= 100 mm",
     "cantidad": 938,
@@ -2483,6 +2741,12 @@
     0.01,
     0.0
    ],
+   "termino": {
+    "linea": "Colocacion Tuberia",
+    "fila": 253,
+    "semana": 38,
+    "partida": 43
+   },
    "linea": null,
    "items": []
   },
@@ -2536,6 +2800,12 @@
     0.038744,
     0.038744
    ],
+   "termino": {
+    "linea": "Excavación de zanjas / ductos / Relleno compactado /enlauchados",
+    "fila": 262,
+    "semana": 39,
+    "partida": 44
+   },
    "linea": null,
    "items": [
     {
@@ -2665,6 +2935,12 @@
     0.173091,
     0.173091
    ],
+   "termino": {
+    "linea": "Excavación de zanjas + Ductos + Relleno + Tierra Proteccion Zanja",
+    "fila": 287,
+    "semana": 39,
+    "partida": 44
+   },
    "linea": null,
    "items": [
     {
@@ -2787,6 +3063,12 @@
     0.0,
     0.0
    ],
+   "termino": {
+    "linea": "Excavación de zanja + Dcutos + Relleno + Enlauchados",
+    "fila": 308,
+    "semana": 39,
+    "partida": 40
+   },
    "linea": null,
    "items": [
     {
@@ -2909,6 +3191,12 @@
     0.0,
     0.0
    ],
+   "termino": {
+    "linea": "Excavación de zanja + ductos + Relleno + Enlauchados",
+    "fila": 321,
+    "semana": 39,
+    "partida": 40
+   },
    "linea": null,
    "items": [
     {
@@ -3031,6 +3319,12 @@
     0.050117,
     0.019617
    ],
+   "termino": {
+    "linea": "Escarpe e=0,10 mt + Excavacion + Prep Subrasante",
+    "fila": 333,
+    "semana": 31,
+    "partida": 44
+   },
    "linea": null,
    "items": [
     {
@@ -3160,6 +3454,12 @@
     0.500002,
     0.0
    ],
+   "termino": {
+    "linea": "Demarcacion vial",
+    "fila": 354,
+    "semana": 43,
+    "partida": 43
+   },
    "linea": null,
    "items": []
   },
@@ -3213,6 +3513,7 @@
     0.0,
     0.0
    ],
+   "termino": null,
    "linea": null,
    "items": []
   }
